@@ -82,7 +82,7 @@ Note that if following this path, you don't necessarily need to attach all perip
 The radio needs only the ESP board and the audio decoder to function... although your WebUI may show links to peripherals that don't exist.
 
 If you don't want to mess around with VS Code but would still like your own build added to the Releases, you can make a
-[firmware request](https://death-kiss78.github.io/myRadio/discussions/categories/firmware-requests).
+[firmware request](https://github.com/death-kiss78/myRadio/discussions/categories/requests).
 Please also do some research before requesting a firmware.
 
 ### Credit
