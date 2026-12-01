@@ -89,12 +89,6 @@ Please also do some research before requesting a firmware.
 
 Thanks to:
 
-- https://github.com/Trip5 - creator and maintainer of ehRadio, introducing major improvements, hardware support, web interface enhancements and numerous features built upon the original yoRadio project
+- [Trip5](https://github.com/Trip5) - creator and maintainer of ehRadio, introducing major improvements, hardware support, web interface enhancements and numerous features built upon the original yoRadio project
 
-- https://github.com/death-kiss78 - ro_RO & it_IT translations, SDMMC testing, initiated SD File Manager, inspired screensaver info text & screensaver sleep, sleep command fixes, and creator/maintainer of myRadio
-
-- https://github.com/kle7rx - ru_RU translation, debugging, mute functionality, VS1053/I2S fixing, amplifier schematics, SSD1327 fixes, SD1322 fixes, NV3007 support, OLED128x64 Minimal & Compact layouts, Default layouts for OLED256x64 & TFT428x142
-
-- https://github.com/kasperaitis - lt_LT translation, initiating locales, battery support and widget, and a bunch of work for ES3C28P (including ES8311 decoder, FT6336 touchscreen)
-
-- https://github.com/e2002 - creator of yoRadio, the project that laid the foundation for ehRadio and ultimately myRadio
+- [e2002](https://github.com/e2002) - creator of yoRadio, the project that laid the foundation for ehRadio and ultimately myRadio
