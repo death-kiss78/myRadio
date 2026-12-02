@@ -1589,7 +1589,6 @@ function continueLoading(mode){
           case "format": websocket.send("format=1"); rebootSystem(t('msg_format_reboot', 'Format LittleFS. Rebooting...'), 0, false); break;
           case "reset":  websocket.send("reset=1"); getId("settingscontent").innerHTML=`<h2>${t('msg_reset', 'Settings reset.')}</h2>`; setTimeout(() => location.reload(), 2000); break;
           case "shuffle": toggleShuffle(); break;
-          case "ehdpsave": websocket.send(`ehdpname=${getId('ehdpname').value}`); break;
           case "restartmdns": {
             const mdnsValue = (getId('mdns').value || '').trim();
             websocket.send(`mdnsname=${mdnsValue}`);

@@ -34,7 +34,6 @@ class MyNetwork {
     void raiseSoftAP();
     void requestWeatherSync();
     bool buildWeatherString();
-    void ehDPinit();
     void cancelStreamRetry();
     void noteConnectFailure(const char* url);  // a failed user play: probe the stack and enter the ladder on WEDGED
   private:

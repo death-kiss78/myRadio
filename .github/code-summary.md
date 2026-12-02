@@ -466,7 +466,7 @@ depending on the selected PlatformIO environment and macro definitions.
        startup 1763ms`), long enough to starve the audio refill and cost the stream. A failed create falls back to
        running it inline (reported, never silent), and the file-local `webBringUpActive` stops `loop()` starting a
        second one. `begin()` still sets `listening` before it returns, so `isListening()` remains the single
-       source of truth for the footer, the ehDP gate and every other reader.
+       source of truth for the footer and every other reader.
 - `loop()`:
   - AP mode: Improv + captive DNS
   - normal: telnet loop
@@ -846,10 +846,6 @@ All modules in `src/core/` follow the **class + global instance** pattern:
   - AP fallback with DNS captive portal
   - Improv provisioning flow
   - WiFi reconnect/disconnect handlers
-  - ehDP discovery responder (`ehdp.loop()` from the 1 s tick), gated on `netserver.isListening()`: the reply
-    advertises UI port 80, so it must not answer while the WebUI is held back or not yet up. Keying on the server
-    rather than on the services state is also what keeps discovery working in the SD-parked boot, where the task
-    stays in `SVC_WILL_RUN` for the session but the WebUI is started immediately
   - periodic ticker logic for:
     - time sync interval
     - weather sync interval
@@ -2353,7 +2349,7 @@ thinks the radio forgot everything. The loader-side wait (`plans/network-recover
     the other `MQTT_*` defaults.
   - Known wart: `Config::defaultSettings("mqtt")` in `config.cpp` still writes `saveValue(&store.mqttenable, false)`
     explicitly, so a WebUI "reset mqtt" turns MQTT off regardless of the macro. Every neighbour in that function uses
-    its macro (`EHDP`, `MQTT_HOST`, `MQTT_PORT`, ...), so that one call should be `(bool)MQTT_ENABLE` to agree with
+    its macros (`MQTT_HOST`, `MQTT_PORT`, ...), so that one call should be `(bool)MQTT_ENABLE` to agree with
     `config.h`.
 - Client library: `elims/PsychicMqttClient` (`platformio.ini`, `^0.2.4`), which wraps the ESP-IDF `esp_mqtt_client`. The
   first attempt used `bambo1543/MqttClientBinary`, a fork of it that had not been updated in two years; the upstream

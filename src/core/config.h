@@ -66,8 +66,6 @@ extern uint32_t vuPsramBytes;
 
 #define WEATHERKEY_LENGTH 64
 #define MDNS_LENGTH 32
-#define EHDPNAME_LENGTH 32
-
 static constexpr size_t STATION_FIELD_LENGTH = 170; // Max length for station name, URL and title fields
 static constexpr size_t WEATHER_STRING_L = 512; // Weather string buffer
 static constexpr uint32_t NVS_SLOW_WRITE_MS = 50; // ms a single NVS commit may take before FUNCTIONLOG names the key
@@ -220,8 +218,6 @@ struct config_t // specify defaults here (and macros in options.h) (defaults are
   // System
   bool      wifiscanbest = WIFI_SCAN_BEST_RSSI;
   bool      autoupdate = false;
-  bool      ehdp = EHDP;
-  char      ehdpname[EHDPNAME_LENGTH] = "";
   char      mdnsname[MDNS_LENGTH] = "";
   bool      dbcutauto = true;
   bool      dbcutautoalways = true;

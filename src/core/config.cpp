@@ -594,8 +594,6 @@ void Config::defaultSettings(const char *val, uint8_t clientId) {
     saveValue(&store.dbcutenable, false);
     saveValue(&store.wifiscanbest, (bool)WIFI_SCAN_BEST_RSSI);
     saveValue(&store.autoupdate, false);
-    saveValue(&store.ehdp, (bool)EHDP);
-    saveValue(store.ehdpname, "");
     char tmp[MDNS_LENGTH]; defaultMdnsName(tmp, sizeof(tmp), getChipId()); saveValue(store.mdnsname, tmp);  //my line
     netserver.requestOnChange(GETSYSTEM, clientId);
     return;
@@ -1069,7 +1067,6 @@ void Config::bootInfo() {
   BOOTLOG("WebUI Locale:\t%s", store.locale_webui);
   BOOTLOG("Smartstart:\t%s", store.smartstart?"true":"false");
   BOOTLOG("Wifi Scan Best:\t%s", store.wifiscanbest?"true":"false");
-  BOOTLOG("ehDP Enabled:\t%s", store.ehdp?"true":"false");
   BOOTLOG("mDNS Name:\t%s", store.mdnsname);
   BOOTLOG("MQTT Enabled:\t%s", store.mqttenable?"true":"false");
   BOOTLOG("------------------------------------------------");
@@ -1166,8 +1163,6 @@ const configKeyMap Config::keyMap[] = {
   CONFIG_KEY_ENTRY(dbcutenable, "dbcutenable"),
   CONFIG_KEY_ENTRY(wifiscanbest, "wifiscan"),
   CONFIG_KEY_ENTRY(autoupdate, "autoupdate"),
-  CONFIG_KEY_ENTRY(ehdp, "ehdp"),
-  CONFIG_KEY_ENTRY(ehdpname, "ehdpname"),
   CONFIG_KEY_ENTRY(mdnsname, "mdnsname"),
   // MQTT
   CONFIG_KEY_ENTRY(mqttenable, "mqttenable"),

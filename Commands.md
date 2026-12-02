@@ -163,8 +163,6 @@ different pictures, so nothing keeps them in step.
 | `dbcutauto` | Enable/disable automatic dBcut learning. |
 | `dbcutautoalways` | Re-learn cuts even when a station already has a saved value. |
 | `dbcutenable` | Apply saved cuts when automatic learning is disabled. |
-| `ehdp` | Enable/disable eHDP service. |
-| `ehdpname` | Set eHDP name and reinitialize eHDP. |
 | `mdnsname` | Set mDNS host name. |
 
 ## Options: MQTT

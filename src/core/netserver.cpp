@@ -691,10 +691,8 @@ void NetServer::processQueue() {
                                   config.store.weatherkey,
                                   config.store.weathersyncinterval);
                                   break;
-      case GETSYSTEM:     snprintf(wsbuf, sizeof(wsbuf), "{\"wifiscan\":%d,\"ehdp\":%d,\"ehdpname\":\"%s\",\"mdns\":\"%s\",\"autoupdate\":%d,\"dbcutauto\":%d,\"dbcutautoalways\":%d,\"dbcutenable\":%d}",
+      case GETSYSTEM:     snprintf(wsbuf, sizeof(wsbuf), "{\"wifiscan\":%d,\"mdns\":\"%s\",\"autoupdate\":%d,\"dbcutauto\":%d,\"dbcutautoalways\":%d,\"dbcutenable\":%d}",
                                   config.store.wifiscanbest,
-                                  config.store.ehdp,
-                                  config.store.ehdpname,
                                   config.store.mdnsname,
                                   config.store.autoupdate,
                                   config.store.dbcutauto,
