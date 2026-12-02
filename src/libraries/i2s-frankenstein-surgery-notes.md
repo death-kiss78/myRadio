@@ -666,3 +666,11 @@ definitions.
    in a header with internal linkage; marking the floating-point variants `static inline` preserves their behavior and
    linkage while silencing `-Wunused-function`. The VS1053 backend does not use this FAAD helper, so no counterpart
    change was needed.
+
+## Post-Graft Patch Fixes (2026.12.01)
+
+**Files changed**: `Audio.h`, `Audio.cpp`.
+
+- Added pre-gain PCM loudness measurement and dB attenuation APIs for the shared Player dBcut learner.
+- The meter accumulates both stereo channels, so the 50 ms block threshold is `sampleRate / 10` samples; dividing by
+  20 would produce 25 ms blocks. The playlist tool's 8192-byte PCM blocks are approximately 46 ms.

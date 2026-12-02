@@ -920,3 +920,10 @@ decides how quickly quiet material empties.
    **Do not move v2 back above v1 for bandwidth or quality reasons without re-testing on the chip.** It is not a
    preference here, it is a lost channel. The I2S fork keeps xHE last and v2 above it, because there PS runs; the two
    tables differ in exactly that one position on purpose.
+
+## Post-Graft Patch Fixes (2026.12.01)
+
+**Files changed**: `audioVS1053Ex.h`, `audioVS1053Ex.cpp`.
+
+- Added SCI_VOL dB attenuation and SCI_AICTRL3 loudness access for the shared Player dBcut learner. The meter remains
+  dependent on the VS1053 patch; patch-disabled builds can apply saved cuts but cannot learn them.

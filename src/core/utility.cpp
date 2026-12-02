@@ -17,6 +17,9 @@
 #include "player.h"
 #include "../displays/tools/pretext.h"
 
+#define DBCUT_TMP_PATH "/data/playlist.dbcut.tmp"
+#define DBCUT_BACKUP_PATH "/data/playlist.dbcut.bak"
+
 // Fills 'out' with the current local time and returns true only when the system clock is real. "Real" needs a floor:
 // before SNTP the clock is seconds since boot - a valid-looking positive time_t - so one year of epoch is the smallest
 // honest floor, and below it localtime() has no timezone to apply either. This is the one place that read happens:
@@ -37,12 +40,12 @@ bool clockTrustworthy() {
 
 namespace {
 
-bool readStationEntry(File& playlist, File& index, uint16_t idx, char* name, char* url, int& ovol) {
+bool readStationEntry(File& playlist, File& index, uint16_t idx, char* name, char* url, int& dBcut) {
   index.seek((idx - 1) * 4, SeekSet);
   uint32_t pos = 0;
   index.readBytes((char*)&pos, 4);
   playlist.seek(pos, SeekSet);
-  return utility.parseCSV(playlist.readStringUntil('\n').c_str(), name, url, ovol);
+  return utility.parseCSV(playlist.readStringUntil('\n').c_str(), name, url, dBcut);
 }
 
 } // namespace
@@ -209,30 +212,124 @@ void Utility::escapeQuotes(const char* input, char* output, size_t maxLen) {
   output[j] = '\0';
 }
 
-bool Utility::parseCSV(const char* line, char* name, char* url, int& ovol) {
-  char* tab = nullptr;
-  const char* cursor = line;
-  char volumeBuffer[5] = {0};
+namespace {
+struct PlaylistFields {
+  const char* nameBegin;
+  const char* nameEnd;
+  const char* urlBegin;
+  const char* urlEnd;
+  const char* valueBegin;
+  const char* valueEnd;
+  bool tabShape;
+};
 
-  if (!cursor || !name || !url) return false;
+void trimRange(const char*& begin, const char*& end) {
+  while (begin < end && isspace((unsigned char)*begin)) begin++;
+  while (end > begin && isspace((unsigned char)end[-1])) end--;
+}
 
-  tab = strstr(cursor, "\t");
-  if (tab == nullptr) return false;
-  strlcpy(name, cursor, static_cast<size_t>(tab - cursor) + 1);
-  if (strlen(name) == 0) return false;
+bool splitPlaylistLine(const char* line, PlaylistFields& fields) {
+  if (!line) return false;
+  const char* begin = line;
+  const char* end = line + strlen(line);
+  trimRange(begin, end);
+  if (begin == end) return false;
 
-  cursor = tab + 1;
-  tab = strstr(cursor, "\t");
-  if (tab == nullptr) return false;
-  strlcpy(url, cursor, static_cast<size_t>(tab - cursor) + 1);
-  if (strlen(url) == 0) return false;
+  fields.tabShape = false;
+  const char* tab1 = (const char*)memchr(begin, '\t', (size_t)(end - begin));
+  if (tab1) {
+    const char* tab2 = (const char*)memchr(tab1 + 1, '\t', (size_t)(end - tab1 - 1));
+    if (!tab2 || memchr(tab2 + 1, '\t', (size_t)(end - tab2 - 1))) return false;
+    fields.nameBegin = begin;
+    fields.nameEnd = tab1;
+    fields.urlBegin = tab1 + 1;
+    fields.urlEnd = tab2;
+    fields.valueBegin = tab2 + 1;
+    fields.valueEnd = end;
+    trimRange(fields.nameBegin, fields.nameEnd);
+    trimRange(fields.urlBegin, fields.urlEnd);
+    trimRange(fields.valueBegin, fields.valueEnd);
+    fields.tabShape = true;
+    return fields.nameBegin < fields.nameEnd && fields.urlBegin < fields.urlEnd;
+  }
 
-  cursor = tab + 1;
-  if (strlen(cursor) == 0) return false;
+  const char* valueBegin = end;
+  while (valueBegin > begin && !isspace((unsigned char)valueBegin[-1])) valueBegin--;
+  if (valueBegin == begin) return false;
+  const char* urlEnd = valueBegin;
+  while (urlEnd > begin && isspace((unsigned char)urlEnd[-1])) urlEnd--;
+  const char* urlBegin = urlEnd;
+  while (urlBegin > begin && !isspace((unsigned char)urlBegin[-1])) urlBegin--;
+  if (urlBegin == begin) return false;
+  const char* nameEnd = urlBegin;
+  while (nameEnd > begin && isspace((unsigned char)nameEnd[-1])) nameEnd--;
 
-  strlcpy(volumeBuffer, cursor, sizeof(volumeBuffer));
-  ovol = atoi(volumeBuffer);
+  fields.nameBegin = begin;
+  fields.nameEnd = nameEnd;
+  fields.urlBegin = urlBegin;
+  fields.urlEnd = urlEnd;
+  fields.valueBegin = valueBegin;
+  fields.valueEnd = end;
+  return fields.nameBegin < fields.nameEnd && fields.urlBegin < fields.urlEnd;
+}
+
+int cutFromToken(const PlaylistFields& fields) {
+  const size_t length = (size_t)(fields.valueEnd - fields.valueBegin);
+  if (length < 3 || (fields.valueBegin[0] | 0x20) != 'd' || (fields.valueBegin[1] | 0x20) != 'b') return -1;
+  int value = 0;
+  for (const char* p = fields.valueBegin + 2; p < fields.valueEnd; p++) {
+    if (!isdigit((unsigned char)*p)) return -1;
+    if (value <= DBCUT_MAX) value = value * 10 + (*p - '0');
+  }
+  return value > DBCUT_MAX ? DBCUT_MAX : value;
+}
+}
+
+bool Utility::parsePlaylistLine(const char* line, char* name, char* url, int& dBcut) {
+  if (!name || !url) return false;
+  name[0] = '\0';
+  url[0] = '\0';
+  dBcut = -1;
+  PlaylistFields fields;
+  if (!splitPlaylistLine(line, fields)) return false;
+  const size_t nameLength = (size_t)(fields.nameEnd - fields.nameBegin);
+  const size_t urlLength = (size_t)(fields.urlEnd - fields.urlBegin);
+  if (nameLength >= STATION_FIELD_LENGTH || urlLength >= STATION_FIELD_LENGTH) return false;
+  memcpy(name, fields.nameBegin, nameLength);
+  name[nameLength] = '\0';
+  memcpy(url, fields.urlBegin, urlLength);
+  url[urlLength] = '\0';
+  dBcut = cutFromToken(fields);
   return true;
+}
+
+String Utility::formatPlaylistLine(const char* name, const char* url, int dBcut) {
+  String out(name);
+  out += ' ';
+  out += url;
+  out += ' ';
+  if (dBcut < 0) out += '0';
+  else {
+    if (dBcut > DBCUT_MAX) dBcut = DBCUT_MAX;
+    out += "dB";
+    out += dBcut;
+  }
+  return out;
+}
+
+bool Utility::playlistLineNeedsRewrite(const char* line) {
+  PlaylistFields fields;
+  if (!splitPlaylistLine(line, fields) || fields.tabShape) return true;
+  const size_t length = (size_t)(fields.valueEnd - fields.valueBegin);
+  const int cut = cutFromToken(fields);
+  if (cut < 0) return !(length == 1 && fields.valueBegin[0] == '0');
+  char expected[8];
+  snprintf(expected, sizeof(expected), "dB%d", cut);
+  return strlen(expected) != length || memcmp(expected, fields.valueBegin, length) != 0;
+}
+
+bool Utility::parseCSV(const char* line, char* name, char* url, int& dBcut) {
+  return parsePlaylistLine(line, name, url, dBcut);
 }
 
 void Utility::normalizeToCRLF(const char* input, char* output, size_t outputSize) {
@@ -446,12 +543,18 @@ void Utility::indexPlaylist() {
 
   char stationName[STATION_FIELD_LENGTH] = {0};
   char stationUrl[STATION_FIELD_LENGTH] = {0};
-  int stationOvol = 0;
+  int stationDbcut = -1;
   File index = LittleFS.open(INDEX_PATH, "w");
+  if (!index) {
+    playlist.close();
+    ERRORLOG("indexPlaylist: failed to open index.dat");
+    return;
+  }
   uint32_t entries = 0;
+  bool writeOk = true;
   while (playlist.available()) {
     uint32_t pos = playlist.position();
-    if (parseCSV(playlist.readStringUntil('\n').c_str(), stationName, stationUrl, stationOvol)) {
+    if (parseCSV(playlist.readStringUntil('\n').c_str(), stationName, stationUrl, stationDbcut)) {
       // Stop READING at the ceiling: a row past MAX_PLAYLIST_ENTRIES can never be given an id. Breaking here
       // rather than skipping keeps the index contiguous and stops the parse of a hopeless file.
       if (entries >= MAX_PLAYLIST_ENTRIES) {
@@ -459,12 +562,20 @@ void Utility::indexPlaylist() {
                    (unsigned)MAX_PLAYLIST_ENTRIES);
         break;
       }
-      index.write((uint8_t*)&pos, 4);
+      if (index.write((uint8_t*)&pos, sizeof(pos)) != sizeof(pos)) {
+        writeOk = false;
+        break;
+      }
       entries++;
     }
   }
   index.close();
   playlist.close();
+  if (!writeOk) {
+    LittleFS.remove(INDEX_PATH);
+    ERRORLOG("indexPlaylist: failed while writing index.dat");
+    return;
+  }
   size_t idxSize = 0;
   if (LittleFS.exists(INDEX_PATH)) {
     File idxRead = LittleFS.open(INDEX_PATH, "r");
@@ -477,12 +588,19 @@ void Utility::indexPlaylist() {
 }
 
 void Utility::initPlaylist() {
+  if (!LittleFS.exists(PLAYLIST_PATH) && LittleFS.exists(DBCUT_BACKUP_PATH)) {
+    if (!LittleFS.rename(DBCUT_BACKUP_PATH, PLAYLIST_PATH)) {
+      ERRORLOG("Playlist recovery: failed to restore dbcut backup");
+    }
+  } else if (LittleFS.exists(PLAYLIST_PATH) && LittleFS.exists(DBCUT_BACKUP_PATH)) {
+    LittleFS.remove(DBCUT_BACKUP_PATH);
+  }
+  cleanPlaylist();
   if (!LittleFS.exists(INDEX_PATH)) {
-    FUNCTIONLOG("Playlist", "initPlaylist: index missing, running clean and index");
-    bool cleaned = cleanPlaylist();
-    if (!cleaned) indexPlaylist();
+    FUNCTIONLOG("Playlist", "initPlaylist: index missing, building index");
+    indexPlaylist();
   } else {
-    FUNCTIONLOG("Playlist", "initPlaylist: index exists, no action needed");
+    FUNCTIONLOG("Playlist", "initPlaylist: index exists");
   }
   // Both files, every boot: the pair is what says whether the device and the playlist agree, and an index
   // that does not belong to the CSV is a device reporting no stations while the file lists them.
@@ -524,12 +642,13 @@ bool Utility::cleanPlaylist() {
       needsClean = true;
       break;
     }
-    // Check for invalid CSV format (must be tab-delimited: NAME\tURL\tOVOL)
+    // Rewrite old tab rows and clear untagged values that are not dB cuts.
     {
       char _name[STATION_FIELD_LENGTH] = {0};
       char _url[STATION_FIELD_LENGTH] = {0};
-      int _ovol = 0;
-      if (!parseCSV(line.c_str(), _name, _url, _ovol)) {
+      int _dBcut = -1;
+      if (!parsePlaylistLine(line.c_str(), _name, _url, _dBcut) ||
+          playlistLineNeedsRewrite(line.c_str())) {
         needsClean = true;
         break;
       }
@@ -555,7 +674,8 @@ bool Utility::cleanPlaylist() {
 
   char stationName[STATION_FIELD_LENGTH] = {0};
   char stationUrl[STATION_FIELD_LENGTH] = {0};
-  int stationOvol = 0;
+  int stationDbcut = -1;
+  bool writeOk = true;
 
   while (playlist.available()) {
     String line = playlist.readStringUntil('\n');
@@ -568,28 +688,133 @@ bool Utility::cleanPlaylist() {
     while (*p && isspace((unsigned char)*p)) p++;
     if (*p == '\0') continue;
     // Write only valid CSV lines with CRLF ending
-    if (parseCSV(line.c_str(), stationName, stationUrl, stationOvol)) {
-      tmpFile.print(line);
-      tmpFile.write((const uint8_t*)"\r\n", 2);
+    if (parsePlaylistLine(line.c_str(), stationName, stationUrl, stationDbcut)) {
+      const String normalized = formatPlaylistLine(stationName, stationUrl, stationDbcut);
+      if (tmpFile.print(normalized) != normalized.length() ||
+          tmpFile.write((const uint8_t*)"\r\n", 2) != 2) {
+        writeOk = false;
+        break;
+      }
     }
   }
 
   playlist.close();
   tmpFile.close();
 
-  // Replace original with cleaned version
-  LittleFS.remove(PLAYLIST_PATH);
-  if (!LittleFS.rename(TMP_PATH, PLAYLIST_PATH)) {
-    FUNCTIONLOG("Playlist", "cleanPlaylist: failed to rename cleaned playlist");
+  if (!writeOk) {
+    ERRORLOG("cleanPlaylist: failed while writing normalized playlist");
     LittleFS.remove(TMP_PATH);
     return false;
   }
+  if (LittleFS.exists(DBCUT_BACKUP_PATH) && !LittleFS.remove(DBCUT_BACKUP_PATH)) {
+    ERRORLOG("cleanPlaylist: failed to remove old backup");
+    LittleFS.remove(TMP_PATH);
+    return false;
+  }
+  if (!LittleFS.rename(PLAYLIST_PATH, DBCUT_BACKUP_PATH)) {
+    ERRORLOG("cleanPlaylist: failed to preserve original playlist");
+    LittleFS.remove(TMP_PATH);
+    return false;
+  }
+  if (!LittleFS.rename(TMP_PATH, PLAYLIST_PATH)) {
+    ERRORLOG("cleanPlaylist: failed to install normalized playlist");
+    if (!LittleFS.rename(DBCUT_BACKUP_PATH, PLAYLIST_PATH)) {
+      ERRORLOG("cleanPlaylist: failed to restore original playlist");
+    }
+    LittleFS.remove(TMP_PATH);
+    return false;
+  }
+  LittleFS.remove(DBCUT_BACKUP_PATH);
 
   // Rebuild index from clean file
   LittleFS.remove(INDEX_PATH);
   indexPlaylist();
 
   FUNCTIONLOG("Playlist", "cleanPlaylist: rewrite complete, index rebuilt");
+  return true;
+}
+
+bool Utility::writeStationCut(uint16_t stationId, const char* expectedUrl, uint8_t dBcut) {
+  if (config.getMode() != PM_WEB || stationId == 0 || !expectedUrl || !expectedUrl[0]) return false;
+  if (dBcut > DBCUT_MAX) dBcut = DBCUT_MAX;
+
+  File playlist = LittleFS.open(PLAYLIST_PATH, "r");
+  if (!playlist) {
+    FUNCTIONLOG("Playlist", "writeStationCut: failed to open playlist.csv");
+    return false;
+  }
+  File tmpFile = LittleFS.open(DBCUT_TMP_PATH, "w");
+  if (!tmpFile) {
+    playlist.close();
+    FUNCTIONLOG("Playlist", "writeStationCut: failed to open temporary file");
+    return false;
+  }
+
+  char stationName[STATION_FIELD_LENGTH] = {0};
+  char stationUrl[STATION_FIELD_LENGTH] = {0};
+  int stationDbcut = -1;
+  uint32_t row = 0;
+  bool matched = false;
+  bool changed = false;
+  bool writeOk = true;
+
+  while (playlist.available()) {
+    String line = playlist.readStringUntil('\n');
+    if (line.length() && line[line.length() - 1] == '\r') {
+      line = line.substring(0, line.length() - 1);
+    }
+    if (!parsePlaylistLine(line.c_str(), stationName, stationUrl, stationDbcut)) continue;
+    row++;
+    int value = stationDbcut;
+    if (row == stationId && strcmp(stationUrl, expectedUrl) == 0) {
+      matched = true;
+      value = dBcut;
+      changed = value != stationDbcut;
+    }
+    const String normalized = formatPlaylistLine(stationName, stationUrl, value);
+    if (tmpFile.print(normalized) != normalized.length() ||
+        tmpFile.write((const uint8_t*)"\r\n", 2) != 2) {
+      writeOk = false;
+      break;
+    }
+  }
+
+  playlist.close();
+  tmpFile.close();
+  if (!writeOk) {
+    ERRORLOG("writeStationCut: failed while writing temporary playlist");
+    LittleFS.remove(DBCUT_TMP_PATH);
+    return false;
+  }
+  if (!matched || !changed) {
+    LittleFS.remove(DBCUT_TMP_PATH);
+    if (!matched) FUNCTIONLOG("Playlist", "writeStationCut: station %u no longer matches URL", (unsigned)stationId);
+    return false;
+  }
+
+  if (LittleFS.exists(DBCUT_BACKUP_PATH) && !LittleFS.remove(DBCUT_BACKUP_PATH)) {
+    FUNCTIONLOG("Playlist", "writeStationCut: failed to remove old backup");
+    LittleFS.remove(DBCUT_TMP_PATH);
+    return false;
+  }
+  if (!LittleFS.rename(PLAYLIST_PATH, DBCUT_BACKUP_PATH)) {
+    FUNCTIONLOG("Playlist", "writeStationCut: failed to create backup");
+    LittleFS.remove(DBCUT_TMP_PATH);
+    return false;
+  }
+  if (!LittleFS.rename(DBCUT_TMP_PATH, PLAYLIST_PATH)) {
+    FUNCTIONLOG("Playlist", "writeStationCut: failed to install updated playlist");
+    if (!LittleFS.rename(DBCUT_BACKUP_PATH, PLAYLIST_PATH)) {
+      ERRORLOG("writeStationCut: failed to restore playlist backup");
+    }
+    LittleFS.remove(DBCUT_TMP_PATH);
+    return false;
+  }
+  LittleFS.remove(DBCUT_BACKUP_PATH);
+
+  LittleFS.remove(INDEX_PATH);
+  indexPlaylist();
+  FUNCTIONLOG("Playlist", "writeStationCut: station %u written as dB%u", (unsigned)stationId, (unsigned)dBcut);
   return true;
 }
 
@@ -623,7 +848,7 @@ bool Utility::loadStation(uint16_t stationId) {
     memset(config.station.url, 0, STATION_FIELD_LENGTH);
     memset(config.station.name, 0, STATION_FIELD_LENGTH);
     strncpy(config.station.name, "myRadio", STATION_FIELD_LENGTH);
-    config.station.ovol = 0;
+    config.station.dBcut = -1;
     return false;
   }
 
@@ -631,16 +856,16 @@ bool Utility::loadStation(uint16_t stationId) {
 
   char stationName[STATION_FIELD_LENGTH] = {0};
   char stationUrl[STATION_FIELD_LENGTH] = {0};
-  int stationOvol = 0;
+  int stationDbcut = -1;
   File playlist = config.SDPLFS()->open(REAL_PLAYL, "r");
   File index = config.SDPLFS()->open(REAL_INDEX, "r");
-  const bool ok = readStationEntry(playlist, index, stationId, stationName, stationUrl, stationOvol);
+  const bool ok = readStationEntry(playlist, index, stationId, stationName, stationUrl, stationDbcut);
   if (ok) {
     memset(config.station.url, 0, STATION_FIELD_LENGTH);
     memset(config.station.name, 0, STATION_FIELD_LENGTH);
     strncpy(config.station.name, stationName, STATION_FIELD_LENGTH);
     strncpy(config.station.url, stationUrl, STATION_FIELD_LENGTH);
-    config.station.ovol = stationOvol;
+    config.station.dBcut = stationDbcut;
     config.setLastStation(stationId);
   }
   playlist.close();
@@ -654,7 +879,7 @@ uint16_t Utility::findStationByUrl(const char* url) {
 
   char stationName[STATION_FIELD_LENGTH] = {0};
   char stationUrl[STATION_FIELD_LENGTH] = {0};
-  int stationOvol = 0;
+  int stationDbcut = -1;
   File playlist = config.SDPLFS()->open(REAL_PLAYL, "r");
   File index = config.SDPLFS()->open(REAL_INDEX, "r");
   if (!playlist || !index) {
@@ -664,7 +889,7 @@ uint16_t Utility::findStationByUrl(const char* url) {
   }
 
   for (uint16_t i = 1; i <= count; i++) {
-    if (readStationEntry(playlist, index, i, stationName, stationUrl, stationOvol) && strcmp(stationUrl, url) == 0) {
+    if (readStationEntry(playlist, index, i, stationName, stationUrl, stationDbcut) && strcmp(stationUrl, url) == 0) {
       playlist.close();
       index.close();
       return i;
@@ -692,12 +917,12 @@ uint16_t Utility::fillPlaylistRange(int from, uint8_t count, char names[][STATIO
 
   char nameBuf[STATION_FIELD_LENGTH] = {0};
   char urlBuf[STATION_FIELD_LENGTH] = {0};
-  int ovolBuf = 0;
+  int dbcutBuf = -1;
   for (uint8_t c = 0; c < count; c++) {
     int stationId = from + c;
     if (stationId < 1 || stationId > (int)total) continue;
     memset(nameBuf, 0, sizeof(nameBuf));
-    if (readStationEntry(playlist, index, (uint16_t)stationId, nameBuf, urlBuf, ovolBuf)) {
+    if (readStationEntry(playlist, index, (uint16_t)stationId, nameBuf, urlBuf, dbcutBuf)) {
       strlcpy(names[c], nameBuf, STATION_FIELD_LENGTH / 2);
     }
   }
@@ -713,7 +938,7 @@ char* Utility::stationByNum(uint16_t num) {
 
   char stationName[STATION_FIELD_LENGTH] = {0};
   char stationUrl[STATION_FIELD_LENGTH] = {0};
-  int stationOvol = 0;
+  int stationDbcut = -1;
   File playlist = config.SDPLFS()->open(REAL_PLAYL, "r");
   File index = config.SDPLFS()->open(REAL_INDEX, "r");
   if (!playlist || !index) {
@@ -722,7 +947,7 @@ char* Utility::stationByNum(uint16_t num) {
     return stationBuf;
   }
 
-  if (readStationEntry(playlist, index, num, stationName, stationUrl, stationOvol)) {
+  if (readStationEntry(playlist, index, num, stationName, stationUrl, stationDbcut)) {
     strlcpy(stationBuf, stationName, sizeof(stationBuf));
   }
   playlist.close();

@@ -1361,10 +1361,6 @@ or examine the examples in builds/trip5 and make your own!
 #ifndef WIFI_SCAN_BEST_RSSI
   #define WIFI_SCAN_BEST_RSSI true
 #endif
-#ifndef EHDP
-  #define EHDP true
-#endif
-
 /* --- Screen --- */
 #ifndef SCREEN_FLIP
   #define SCREEN_FLIP false

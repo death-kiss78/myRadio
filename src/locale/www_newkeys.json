@@ -1,5 +1,6 @@
 {
-  "lbl_stop_playing": "Stop Timer",
-  "btn_scan_networks": "Scan Networks",
-  "btn_update_to": "Update to"
+  "lbl_dbcut": "dBcut",
+  "lbl_dbcut_auto": "Automatic dBcut learning",
+  "lbl_dbcut_auto_always": "Always recalculate station levels",
+  "lbl_dbcut_enable": "Apply saved dBcut when Auto is off"
 }

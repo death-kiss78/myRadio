@@ -2623,6 +2623,7 @@ void Audio::playChunk() {
             }
         }
         //------------------------------------------------------------------
+        loudnessAccum((*sample)[LEFTCHANNEL], (*sample)[RIGHTCHANNEL]);
         Gain(*sample);
 
         if(m_f_internalDAC) {
@@ -6210,8 +6211,8 @@ void Audio::computeLimit() {    	// is calculated when the volume or balance cha
         float dB = -112.0f * t * t * t + 172.0f * t * t - 60.0f;
         volOut = powf(10.0f, dB / 20.0f);
     }
-    m_limit_left = volOut * l;
-    m_limit_right = volOut * r;
+    m_limit_left = volOut * l * m_cutLin;
+    m_limit_right = volOut * r * m_cutLin;
 
 /* Below: Maleksm edits? */
 
@@ -6228,6 +6229,43 @@ void Audio::Gain(int16_t* sample) {
     /* important: these multiplications must all be signed ints, or the result will be invalid */
     sample[LEFTCHANNEL]  *= m_limit_left ;
     sample[RIGHTCHANNEL] *= m_limit_right;
+}
+//****************************************************************************************
+void Audio::setCutDb(float db) {
+    if (db < 0.0f) db = 0.0f;
+    if (db > (float)DBCUT_MAX) db = (float)DBCUT_MAX;
+    m_cutLin = powf(10.0f, -db / 20.0f);
+    computeLimit();
+}
+//****************************************************************************************
+void Audio::loudnessReset() {
+    m_loudSum = 0;
+    m_loudN = 0;
+    m_loudAvg = -120.0f;
+    m_loudHave = false;
+}
+//****************************************************************************************
+float Audio::loudnessDb() {
+    return m_loudHave ? m_loudAvg : -120.0f;
+}
+//****************************************************************************************
+int Audio::loudnessRaw() {
+    return -1;
+}
+//****************************************************************************************
+void Audio::loudnessAccum(int16_t l, int16_t r) {
+    m_loudSum += (uint32_t)((int32_t)l * l) + (uint32_t)((int32_t)r * r);
+    m_loudN += 2;
+    const uint32_t blockSamples = m_sampleRate ? (m_sampleRate / 10) : 800;
+    if (m_loudN < blockSamples) return;
+    const double meanSquare = (double)m_loudSum / (double)m_loudN / (32768.0 * 32768.0);
+    const float db = meanSquare > 0.0 ? 10.0f * log10f((float)meanSquare) : -120.0f;
+    if (db > -50.0f) {
+        m_loudAvg = m_loudHave ? (m_loudAvg + (db - m_loudAvg) * (1.0f / 200.0f)) : db;
+        m_loudHave = true;
+    }
+    m_loudSum = 0;
+    m_loudN = 0;
 }
 //****************************************************************************************
 uint32_t Audio::inBufferFilled() {

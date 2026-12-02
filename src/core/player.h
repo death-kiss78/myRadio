@@ -22,7 +22,7 @@
   #define VS_CHIP_DEAD_STRIKES 3  // stalled feeds against a chip answering 0x0000 before the decoder is declared dead
 #endif
 
-enum playerRequestType_e : uint8_t { PR_PLAY = 1, PR_STOP = 2, PR_PREV = 3, PR_NEXT = 4, PR_VOL = 5, PR_CHECKSD = 6, PR_VUTONUS = 7, PR_BURL = 8, PR_TOGGLE = 9 };
+enum playerRequestType_e : uint8_t { PR_PLAY = 1, PR_STOP = 2, PR_PREV = 3, PR_NEXT = 4, PR_VOL = 5, PR_CHECKSD = 6, PR_VUTONUS = 7, PR_BURL = 8, PR_TOGGLE = 9, PR_DBCUT = 10, PR_CUTRESET = 11 };
 struct playerRequestParams_t
 {
   playerRequestType_e type;
@@ -64,6 +64,8 @@ class Player: public Audio {
     void stepVol(bool up);
     uint8_t volToI2S(uint8_t volume);
     void setVol(uint8_t volume);
+    void setStationCut(uint16_t index, int value);
+    void refreshCut();
     void mute();
     bool isMuted() const { return _muted; }
     void clearMute() { _clearMute(); }
@@ -108,6 +110,26 @@ class Player: public Audio {
     void _stop(bool alreadyStopped = false);
     void _play(uint16_t stationId);
     void _loadVol(uint8_t volume);
+    void _applyCut(float db);
+    void _dbcutTick();
+    void _writeCut(int dBcut);
+    void _dbGlideTick();
+    void _dbAdvanceWindow();
+    int _dbLeaned();
+    enum dbcutPhase_e : uint8_t { DB_IDLE, DB_ESTIMATE, DB_CALCULATE, DB_DONE };
+    dbcutPhase_e _dbPhase = DB_IDLE;
+    uint8_t _dbWindow = 0;
+    uint8_t _dbRepeat = 0;
+    uint32_t _dbT0 = 0;
+    uint32_t _dbTickMs = 0;
+    uint32_t _dbLogMs = 0;
+    uint32_t _dbAdjustMs = 0;
+    float _dbApplied = 0.0f;
+    float _dbGlideTo = 0.0f;
+    int _dbWritten = -1;
+    double _dbSum = 0.0;
+    uint32_t _dbN = 0;
+    bool _dbFadeIn = false;
     void _clearMute();   // one place a mute ends, so the footer glyph is repainted wherever it happens
 };
 

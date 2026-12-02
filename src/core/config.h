@@ -51,10 +51,21 @@ extern uint32_t vuPsramBytes;
   #define MAX_PLAYLIST_ENTRIES 65535 // unint_16 maximum
 #endif
 
+#define DBCUT_AUTO_MAX 24
+#define DBCUT_MAX DBCUT_AUTO_MAX
+#define DBCUT_AUTO_REF -18
+#define DBCUT_AUTO_START_DB 12
+#define DBCUT_AUTO_STEP_DB 0.1f
+#define DBCUT_AUTO_RAMP_MS 3000
+#define DBCUT_AUTO_ESTIMATE_MS 10000
+#define DBCUT_AUTO_ESTIMATE_WINDOWS 3
+#define DBCUT_AUTO_CALCULATE1_MS 300000
+#define DBCUT_AUTO_CALCULATE2_MS 600000
+#define DBCUT_AUTO_ADJUST_MS 10000
+#define DBCUT_LEVEL_LOG 0
+
 #define WEATHERKEY_LENGTH 64
 #define MDNS_LENGTH 32
-#define EHDPNAME_LENGTH 32
-
 static constexpr size_t STATION_FIELD_LENGTH = 170; // Max length for station name, URL and title fields
 static constexpr size_t WEATHER_STRING_L = 512; // Weather string buffer
 static constexpr uint32_t NVS_SLOW_WRITE_MS = 50; // ms a single NVS commit may take before FUNCTIONLOG names the key
@@ -207,9 +218,10 @@ struct config_t // specify defaults here (and macros in options.h) (defaults are
   // System
   bool      wifiscanbest = WIFI_SCAN_BEST_RSSI;
   bool      autoupdate = false;
-  bool      ehdp = EHDP;
-  char      ehdpname[EHDPNAME_LENGTH] = "";
   char      mdnsname[MDNS_LENGTH] = "";
+  bool      dbcutauto = true;
+  bool      dbcutautoalways = true;
+  bool      dbcutenable = false;
 
   // MQTT
   bool      mqttenable = MQTT_ENABLE;
@@ -269,7 +281,7 @@ struct station_t
   char url[STATION_FIELD_LENGTH];
   char title[STATION_FIELD_LENGTH];
   uint16_t bitrate;
-  int  ovol;
+  int  dBcut = -1;
 };
 
 struct neworkItem

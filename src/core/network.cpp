@@ -2,7 +2,6 @@
 #include <time.h>
 #include <ArduinoJson.h>
 #include <DNSServer.h>
-#include <ehDP.h>
 #include <ESPFileUpdater.h>
 #include <ESPmDNS.h>
 #include <esp_attr.h>
@@ -114,8 +113,6 @@ void doSync(void * pvParameters);
 void retryStreamConnection(void * pvParameters);
 static bool onImprovCustomConnect(const char* ssid, const char* password);
 static bool shouldClearWeatherCacheOnFailure();
-
-EhDP ehdp;
 
 void MyNetwork::cancelStreamRetry() {
   if (streamRetryTaskHandle != NULL) {
@@ -269,7 +266,6 @@ void ticks() {
   weatherSyncTicks++;
   divrssi = !divrssi;
   if (network.status == CONNECTED) {
-    if (config.store.ehdp && netserver.isListening()) ehdp.loop();
     if (network.forceTimeSync || network.forceWeather) {
       xTaskCreatePinnedToCore(doSync, "doSync", NETWORK_TASK_STACK_BYTES, NULL, LOW_TASK_PRIORITY, &syncTaskHandle, NETWORK_CORE);
     }
@@ -813,38 +809,6 @@ bool MyNetwork::wifiBegin(bool silent) {
   return false;
 }
 
-void MyNetwork::ehDPinit() {
-  if (strlen(config.store.ehdpname) > 0) {
-    ehdp.setName(config.store.ehdpname);
-    #ifdef FIRMWARE_NAME
-      ehdp.setFirmware(FIRMWARE_NAME);
-    #elif defined(FIRMWARE)
-      String fw = FIRMWARE;
-      if (fw.endsWith(".bin")) fw.remove(fw.length() - 4);
-      ehdp.setFirmware(fw.c_str());
-    #endif
-  } else {
-    #ifdef FIRMWARE_NAME
-      ehdp.setName(FIRMWARE_NAME);
-    #endif
-    #ifdef FIRMWARE
-      String fw = FIRMWARE;
-      if (fw.endsWith(".bin")) fw.remove(fw.length() - 4);
-      ehdp.setFirmware(fw.c_str());
-    #endif
-  }
-  ehdp.setProject("myRadio");
-  ehdp.setVersion(RADIOVERSION);
-  ehdp.setUIPort(80);
-  ehdp.setMaterialSymbol("0xe03e");
-  if (strlen(config.store.mdnsname) > 0) ehdp.setMdns(config.store.mdnsname);
-  if (ehdp.begin()) {
-    BOOTLOG("ehDP listening");
-  } else {
-    BOOTLOG("ehDP failed to start");
-  }
-}
-
 // Rounds get further apart as an outage drags on: the first is unchanged at 5 s, so a brief drop still recovers
 static uint16_t wifiReconnectWaitS(uint8_t round) {
   switch (round) {
@@ -926,7 +890,6 @@ void MyNetwork::begin() {
     captureCurrentAp();
   }
   BOOTLOG("Wifi done");
-  ehDPinit();
   if (LED_PIN!=255) digitalWrite(LED_PIN, LOW);
   
   #if RTCSUPPORTED

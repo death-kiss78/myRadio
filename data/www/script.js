@@ -446,6 +446,37 @@ function setCurrentItem(item){
   playlist.querySelectorAll('li').forEach((item, index)=>{ item.attr('class','play'); if(index+1==currentItem){ item.classList.add("active"); topPos = item.offsetTop; lih = item.offsetHeight; } });
   playlist.scrollTo({ top: (topPos-playlist.offsetHeight/2+lih/2), left: 0, behavior: 'smooth' });
 }
+function parseDbcutToken(token){
+  const match = /^[dD][bB](\d{1,2})$/.exec((token || '').trim());
+  if(!match) return -1;
+  return Math.max(0, Math.min(24, parseInt(match[1], 10)));
+}
+function readDbcut(value){
+  if(value === null || typeof value === 'undefined' || String(value).trim() === '') return -1;
+  const tagged = parseDbcutToken(String(value));
+  if(tagged >= 0) return tagged;
+  const numeric = parseInt(value, 10);
+  if(!Number.isFinite(numeric) || String(value).trim() !== String(numeric)) return -1;
+  return Math.max(0, Math.min(24, numeric));
+}
+function parsePlaylistLine(line){
+  const trimmed = (line || '').trim();
+  if(!trimmed) return null;
+  if(trimmed.includes('\t')){
+    const fields = trimmed.split('\t');
+    if(fields.length !== 3 || !fields[0].trim() || !fields[1].trim()) return null;
+    return { name: fields[0].trim(), url: fields[1].trim(), dbcut: parseDbcutToken(fields[2]) };
+  }
+  const lastSpace = trimmed.lastIndexOf(' ');
+  if(lastSpace < 0) return null;
+  const value = trimmed.slice(lastSpace + 1);
+  const nameAndUrl = trimmed.slice(0, lastSpace).trim();
+  const urlMatch = /https?:\/\/\S+/i.exec(nameAndUrl);
+  if(!urlMatch) return null;
+  const name = nameAndUrl.slice(0, urlMatch.index).trim();
+  if(!name) return null;
+  return { name, url: urlMatch[0], dbcut: parseDbcutToken(value) };
+}
 function initPLEditor(){
   ple= getId('pleditorcontent');
   if(!ple) return;
@@ -458,25 +489,43 @@ function initPLEditor(){
       <input class="pleinput plename" type="text" value="${quoteattr(item.dataset.name)}" maxlength="140" />
       <input class="pleinput pleurl" type="text" value="${item.dataset.url}" maxlength="140" />
       <span class="pleinput pleplay" data-command="preview">&#9658;</span>
-      <input class="pleinput pleovol" type="number" min="-30" max="30" step="1" value="${item.dataset.ovol}" />
+      <input class="pleinput pledbcut" type="number" min="0" max="24" step="1" placeholder="?" value="${item.dataset.dbcut === '-1' ? '' : item.dataset.dbcut}" />
       <span class="pleinput plestatus"></span>
       </li>`;
   });
   ple.innerHTML=html;
+  if(!ple._dbcutBound){
+    ple._dbcutBound = true;
+    ple.addEventListener('input', (event)=>{
+      const input = event.target;
+      if(!input.classList || !input.classList.contains('pledbcut')) return;
+      const row = input.closest('.pleitem');
+      if(!row) return;
+      const stationId = parseInt(row.id.replace('plitem', ''), 10) + 1;
+      if(stationId !== currentItem) return;
+      const hasValue = input.value.trim() !== '';
+      const value = hasValue ? Math.max(0, Math.min(24, parseInt(input.value, 10) || 0)) : 0;
+      if(hasValue && String(value) !== input.value) input.value = value;
+      window.clearTimeout(ple._dbcutTimer);
+      ple._dbcutTimer = window.setTimeout(()=>{
+        if(websocket && websocket.readyState === 1) websocket.send(`dBcut=${stationId},${value}`);
+      }, 250);
+    });
+  }
 }
 function handlePlaylistData(fileData) {
   const ul = getId('playlist');
   ul.innerHTML='';
   if (!fileData) { alignPlaylistStripes(); return; }
   const lines = fileData.split(/\r?\n/);
-  let li='', html='';
-  for(var i = 0;i < lines.length;i++){
-    let line = lines[i].split('\t');
-    if(line.length==3){
-      const active=(i+1==currentItem)?' class="active"':'';
-      li=`<li${active} attr-id="${i+1}" class="play" data-name="${line[0].trim()}" data-url="${line[1].trim()}" data-ovol="${line[2].trim()}"><span class="text">${line[0].trim()}</span><span class="count">${i+1}</span></li>`;
-      html += li;
-    }
+  let html='';
+  let stationId = 0;
+  for(let i = 0;i < lines.length;i++){
+    const row = parsePlaylistLine(lines[i]);
+    if(!row) continue;
+    stationId++;
+    const active=(stationId==currentItem)?' active':'';
+    html += `<li attr-id="${stationId}" class="play${active}" data-name="${quoteattr(row.name)}" data-url="${quoteattr(row.url)}" data-dbcut="${row.dbcut}"><span class="text">${quoteattr(row.name)}</span><span class="count">${stationId}</span></li>`;
   }
   ul.innerHTML=html;
   alignPlaylistStripes();
@@ -560,7 +609,7 @@ function plAdd(){
       <input class="pleinput plename" type="text" value="" maxlength="140" />\
       <input class="pleinput pleurl" type="text" value="" maxlength="140" />\
       <span class="pleinput pleplay" data-command="preview">&#9658;</span>\
-      <input class="pleinput pleovol" type="number" min="-30" max="30" step="1" value="0" />\
+      <input class="pleinput pledbcut" type="number" min="0" max="24" step="1" placeholder="?" value="" />\
       <span class="pleinput plestatus"></span>';
   ple.appendChild(plitem);
   ple.scrollTo({
@@ -660,10 +709,10 @@ function submitPlaylist(){
   for (var i = 0; i <= items.length - 1; i++) {
     inputs=items[i].getElementsByTagName("input");
     if(inputs[1].value == "" || inputs[2].value == "") continue;
-    let ovol = inputs[3].value;
-    if(ovol < -30) ovol = -30;
-    if(ovol > 30) ovol = 30;
-    output+=inputs[1].value+"\t"+inputs[2].value+"\t"+ovol+"\r\n";
+    let dbcut = parseInt(inputs[3].value, 10);
+    if(!Number.isFinite(dbcut)) dbcut = -1;
+    else dbcut = Math.max(0, Math.min(24, dbcut));
+    output += `${inputs[1].value} ${inputs[2].value} ${dbcut < 0 ? '0' : `dB${dbcut}`}\r\n`;
   }
   let file = new File([output], "playlist.csv",{type:"text/plain;charset=utf-8", lastModified:new Date().getTime()});
   let container = new DataTransfer();
@@ -795,8 +844,7 @@ function parseAndAddJSON(content, targetCallback, mode = 'replace') {
           }
         }
       }
-      // Extract and clamp ovol
-      const ovol = Math.max(-30, Math.min(30, parseInt(item.ovol || 0)));
+      const dbcut = readDbcut(item.dbcut !== undefined ? item.dbcut : item.dBcut);
       // If no name, generate from URL
       const finalName = name || (url ? urlToName(url) : '');
       // Check for duplicates
@@ -804,7 +852,7 @@ function parseAndAddJSON(content, targetCallback, mode = 'replace') {
         if (existingURLs.has(url)) {
           duplicateCount++;
         } else {
-          targetCallback(finalName, url, ovol);
+          targetCallback(finalName, url, dbcut);
           existingURLs.add(url);
           addedCount++;
         }
@@ -840,10 +888,16 @@ function parseAndAddCSV(content, targetCallback, mode = 'replace') {
   lines.forEach(line => {
     line = line.trim();
     if (!line) return;
-    let name = '', url = '', ovol = 0;
+    let name = '', url = '', dbcut = -1;
+    const playlistRow = parsePlaylistLine(line);
+    if(playlistRow){
+      name = playlistRow.name;
+      url = playlistRow.url;
+      dbcut = playlistRow.dbcut;
+    }
     
     // Try tab-delimited first
-    if (line.includes('\t')) {
+    if (!url && line.includes('\t')) {
       const parts = line.split('\t').map(p => p.trim());
       
       if (parts.length === 1) {
@@ -851,7 +905,7 @@ function parseAndAddCSV(content, targetCallback, mode = 'replace') {
         if (parts[0].includes('.') && (parts[0].includes('/') || parts[0].includes('://'))) {
           url = parts[0];
           name = ''; // Will be generated from URL later
-          ovol = 0;
+          dbcut = -1;
         }
       } else if (parts.length === 2) {
         // 2 fields: one is URL, one is name (order does not matter)
@@ -866,10 +920,10 @@ function parseAndAddCSV(content, targetCallback, mode = 'replace') {
         if (urlIdx !== -1 && nameIdx !== -1) {
           url = parts[urlIdx];
           name = parts[nameIdx];
-          ovol = 0;
+          dbcut = -1;
         }
       } else if (parts.length >= 3) {
-        // 3+ fields: Find URL (required), ovol (optional), and name from remaining fields
+        // 3+ fields: Find URL (required), legacy number is ignored, and name from remaining fields
         let urlIdx = -1;
         for (let i = 0; i < parts.length; i++) {
           if (parts[i].includes('.') && (parts[i].includes('/') || parts[i].includes('://'))) {
@@ -881,19 +935,18 @@ function parseAndAddCSV(content, targetCallback, mode = 'replace') {
         if (urlIdx !== -1) {
           url = parts[urlIdx];
           
-          // Find ovol (optional) - numeric value between -64 and 64
+          // Legacy numeric ovol is deliberately not converted to dB.
           let ovolIdx = -1;
           for (let i = 0; i < parts.length; i++) {
             if (i === urlIdx) continue; // Skip URL field
             const val = parseInt(parts[i]);
             if (!isNaN(val) && parts[i] === val.toString() && val >= -64 && val <= 64) {
               ovolIdx = i;
-              ovol = Math.max(-30, Math.min(30, val));
-              break; // Use the first matching ovol
+              break;
             }
           }
           
-          // Name is FIRST field that's not URL or ovol
+          // Name is FIRST field that's not URL or the legacy number
           for (let i = 0; i < parts.length; i++) {
             if (i !== urlIdx && i !== ovolIdx && parts[i]) {
               name = parts[i];
@@ -901,10 +954,10 @@ function parseAndAddCSV(content, targetCallback, mode = 'replace') {
             }
           }
           
-          if (ovolIdx === -1) ovol = 0;
+          if (ovolIdx === -1) dbcut = -1;
         }
       }
-    } else if (/\s{2,}/.test(line)) {
+    } else if (!url && /\s{2,}/.test(line)) {
       // Two-or-more-space-delimited: split by 2+ consecutive spaces
       const parts = line.split(/\s{2,}/).map(p => p.trim()).filter(p => p);
       
@@ -913,7 +966,7 @@ function parseAndAddCSV(content, targetCallback, mode = 'replace') {
         if (parts[0].includes('.') && (parts[0].includes('/') || parts[0].includes('://'))) {
           url = parts[0];
           name = '';
-          ovol = 0;
+          dbcut = -1;
         }
       } else if (parts.length === 2) {
         // 2 fields: one is URL, one is name (order does not matter)
@@ -928,7 +981,7 @@ function parseAndAddCSV(content, targetCallback, mode = 'replace') {
         if (urlIdx !== -1 && nameIdx !== -1) {
           url = parts[urlIdx];
           name = parts[nameIdx];
-          ovol = 0;
+          dbcut = -1;
         }
       } else if (parts.length >= 3) {
         // 3+ fields: Find URL (required), name is first non-URL field, rest are ignored
@@ -949,10 +1002,10 @@ function parseAndAddCSV(content, targetCallback, mode = 'replace') {
               break;
             }
           }
-          ovol = 0;
+          dbcut = -1;
         }
       }
-    } else {
+    } else if (!url) {
       // Single-space-delimited: find URL (contains . and / or ://)
       const tokens = line.split(/\s+/);
       let urlIdx = -1;
@@ -971,12 +1024,10 @@ function parseAndAddCSV(content, targetCallback, mode = 'replace') {
         if (urlIdx > 0) {
           // URL not first, so name is first token
           name = tokens[0];
-          // Check if LAST token is ovol (must be at end)
+          // Legacy numeric ovol is ignored rather than interpreted as dBcut.
           const lastToken = tokens[tokens.length - 1];
           const lastNum = parseInt(lastToken);
-          if (!isNaN(lastNum) && lastNum >= -64 && lastNum <= 64 && tokens.length >= 2) {
-            ovol = Math.max(-30, Math.min(30, lastNum));
-          }
+          if (!isNaN(lastNum) && lastNum >= -64 && lastNum <= 64 && tokens.length >= 2) dbcut = -1;
         } else {
           // URL is first: everything after URL is the name (no ovol)
           const nameTokens = [];
@@ -984,7 +1035,7 @@ function parseAndAddCSV(content, targetCallback, mode = 'replace') {
             nameTokens.push(tokens[i]);
           }
           name = nameTokens.join(' ');
-          ovol = 0;
+          dbcut = -1;
         }
       }
     }
@@ -1004,7 +1055,7 @@ function parseAndAddCSV(content, targetCallback, mode = 'replace') {
       if (existingURLs.has(url)) {
         duplicateCount++;
       } else {
-        targetCallback(name, url, ovol);
+        targetCallback(name, url, dbcut);
         existingURLs.add(url);
         addedCount++;
       }
@@ -1029,7 +1080,7 @@ function getExistingURLs() {
   return urls;
 }
 
-function addStationToEditor(name, url, ovol) {
+function addStationToEditor(name, url, dbcut) {
   const ple = getId('pleditorcontent');
   const cnt = ple.getElementsByTagName('li').length;
   const plitem = document.createElement('li');
@@ -1040,7 +1091,7 @@ function addStationToEditor(name, url, ovol) {
     <input class="pleinput plename" type="text" value="${name.replace(/"/g, '&quot;')}" maxlength="140" />
     <input class="pleinput pleurl" type="text" value="${url}" maxlength="140" />
     <span class="pleinput pleplay" data-command="preview">&#9658;</span>
-    <input class="pleinput pleovol" type="number" min="-30" max="30" step="1" value="${ovol}" />
+    <input class="pleinput pledbcut" type="number" min="0" max="24" step="1" placeholder="?" value="${dbcut < 0 ? '' : dbcut}" />
     <span class="pleinput plestatus"></span>`;
   ple.appendChild(plitem);
 }
@@ -1061,14 +1112,16 @@ function exportCurrentPlaylist() {
     const inputs = items[i].getElementsByTagName('input');
     const name = inputs[1].value; // plename
     const url = inputs[2].value;   // pleurl
-    const ovol = inputs[3].value;  // pleovol
+    let dbcut = parseInt(inputs[3].value, 10);
+    if(!Number.isFinite(dbcut)) dbcut = -1;
+    else dbcut = Math.max(0, Math.min(24, dbcut));
     
     if (name === '' || url === '') {
       alert(t('msg_pl_missing', 'Station {0} is missing name or URL. Please fill in all fields before exporting.', i+1));
       return;
     }
     
-    csvContent += `${name}\t${url}\t${ovol}\r\n`;
+    csvContent += `${name} ${url} ${dbcut < 0 ? '0' : `dB${Math.max(0, Math.min(24, dbcut))}`}\r\n`;
   }
   
   // Create blob and trigger download
@@ -1119,14 +1172,16 @@ function sharePlaylist() {
     const inputs = items[i].getElementsByTagName('input');
     const name = inputs[1].value;
     const url = inputs[2].value;
-    const ovol = inputs[3].value;
+    let dbcut = parseInt(inputs[3].value, 10);
+    if(!Number.isFinite(dbcut)) dbcut = -1;
+    else dbcut = Math.max(0, Math.min(24, dbcut));
 
     if (name === '' || url === '') {
       alert(t('msg_pl_missing', 'Station {0} is missing name or URL. Please fill in all fields before sharing.', i + 1));
       return;
     }
 
-    csvData += name + '\t' + url + '\t' + ovol + '\r\n';
+    csvData += `${name} ${url} ${dbcut < 0 ? '0' : `dB${Math.max(0, Math.min(24, dbcut))}`}\r\n`;
   }
 
   const inlineBody = SHARE_BODY_CORE + '\n\nPLAYLIST_START/\n' + csvData + '\n/PLAYLIST_END';
@@ -1534,7 +1589,6 @@ function continueLoading(mode){
           case "format": websocket.send("format=1"); rebootSystem(t('msg_format_reboot', 'Format LittleFS. Rebooting...'), 0, false); break;
           case "reset":  websocket.send("reset=1"); getId("settingscontent").innerHTML=`<h2>${t('msg_reset', 'Settings reset.')}</h2>`; setTimeout(() => location.reload(), 2000); break;
           case "shuffle": toggleShuffle(); break;
-          case "ehdpsave": websocket.send(`ehdpname=${getId('ehdpname').value}`); break;
           case "restartmdns": {
             const mdnsValue = (getId('mdns').value || '').trim();
             websocket.send(`mdnsname=${mdnsValue}`);

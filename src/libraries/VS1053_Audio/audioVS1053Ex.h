@@ -251,6 +251,11 @@ private:
     uint8_t       dcs_pin ;                         // Pin where DCS line is connected
     uint8_t       dreq_pin ;                        // Pin where DREQ line is connected
     uint8_t       curvol ;                          // Current volume setting 0..100%
+    float         m_cutDb = 0.0f;
+    uint8_t       m_lastVolReg = 0;
+    float         m_loudAvg = -120.0f;
+    bool          m_loudHave = false;
+    uint8_t       m_loudRaw = 0;
 
     const uint8_t vs1053_chunk_size = 32 ;
     int8_t          m_balance = 0;                  // -16 (mute left) ... +16 (mute right)
@@ -448,6 +453,11 @@ public:
     void     begin() ;                                  // Begin operation.  Sets pins correctly and prepares SPI bus.
     uint32_t stop_mp3client();
     void     setVolume(uint8_t vol);                    // Set the player volume.Level from 0-21, higher is louder.
+    void     setCutDb(float db);
+    void     serviceLoudness();
+    void     loudnessReset();
+    float    loudnessDb();
+    int      loudnessRaw();
     void     setTone(int8_t* rtone);                   // Set the player baas/treble, 4 nibbles for treble gain/freq and bass gain/freq
     uint8_t  getVolume();                               // Get the current volume setting, higher is louder.
     void     printDetails(const char* str);             // Print configuration details to serial output.

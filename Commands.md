@@ -55,6 +55,7 @@ Order and sections match that file.
 | `getmqtt` | Request MQTT settings payload. Blocked in HTTP/MQTT/Telnet. |
 | `getbattery` | Request battery settings payload. Blocked in HTTP/MQTT/Telnet. |
 | `getmute` | Request mute state payload. Blocked in HTTP/MQTT/Telnet. |
+| `dBcut` | Temporarily preview the active station's cut (`stationId,value`, 0..24); playlist Save/upload persists it. Blocked in HTTP/MQTT/Telnet. |
 
 ## Options: Controls
 
@@ -159,8 +160,9 @@ different pictures, so nothing keeps them in step.
 | --- | --- |
 | `wifiscan` | Enable/disable best-RSSI WiFi scan behavior. |
 | `autoupdate` | Enable/disable auto update checks. |
-| `ehdp` | Enable/disable eHDP service. |
-| `ehdpname` | Set eHDP name and reinitialize eHDP. |
+| `dbcutauto` | Enable/disable automatic dBcut learning. |
+| `dbcutautoalways` | Re-learn cuts even when a station already has a saved value. |
+| `dbcutenable` | Apply saved cuts when automatic learning is disabled. |
 | `mdnsname` | Set mDNS host name. |
 
 ## Options: MQTT
