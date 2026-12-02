@@ -1,6 +1,6 @@
 {
   "name": "myRadio - No Display",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "builds": [
     {
       "chipFamily": "ESP32-S3",
