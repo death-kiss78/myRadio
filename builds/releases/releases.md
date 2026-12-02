@@ -4,8 +4,6 @@ You do not need to download any of these files if you use use the [myRadio Flash
 
 But you can click the binary name to see how that firmware is configured... skip down to [Boards](#boards).
 
-eh Device Scanner app can be used to connect to the WebUI easily - get the app [here](https://trip5.github.io/eh-Device-Scanner/).
-
 ### Flashing Notes
   - You can download .bin files and flash to your ESP with `esptool`
   - you will need a firmware file appropriate to your build (see below)
