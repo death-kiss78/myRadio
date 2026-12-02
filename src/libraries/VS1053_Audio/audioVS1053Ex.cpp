@@ -531,8 +531,14 @@ void Audio::setVolume(uint8_t vol){
     if(lgvolR==VS1053VOLM) lgvolR=0;
     valueL=map(lgvolL, 0, 254, 0xF8, 0x00);
     valueR=map(lgvolR, 0, 254, 0xF8, 0x00);
-    value=(valueL << 8) | valueR;
+    const int16_t cutReg = (int16_t)(m_cutDb * 2.0f + 0.5f);
+    int16_t regL = (int16_t)valueL + cutReg;
+    int16_t regR = (int16_t)valueR + cutReg;
+    if (regL > 0xF8) regL = 0xF8;
+    if (regR > 0xF8) regR = 0xF8;
+    value = ((uint16_t)regL << 8) | (uint16_t)regR;
     write_register(SCI_VOL, value);
+    m_lastVolReg = (uint8_t)((regL < regR) ? regL : regR);
 /*    uint16_t value;                                         // Value to send to SCI_VOL
 
     if(vol > 21) vol=21;
@@ -544,6 +550,53 @@ void Audio::setVolume(uint8_t vol){
         value=(value << 8) | value;
         write_register(SCI_VOL, value);                     // Volume left and right
     }*/
+}
+//---------------------------------------------------------------------------------------------------------------------
+void Audio::setCutDb(float db) {
+    if (db < 0.0f) db = 0.0f;
+    if (db > 24.0f) db = 24.0f;
+    m_cutDb = db;
+    setVolume(curvol);
+}
+//---------------------------------------------------------------------------------------------------------------------
+void Audio::loudnessReset() {
+    m_loudAvg = -120.0f;
+    m_loudHave = false;
+    m_loudRaw = 0;
+}
+//---------------------------------------------------------------------------------------------------------------------
+float Audio::loudnessDb() {
+    return m_loudHave ? m_loudAvg : -120.0f;
+}
+//---------------------------------------------------------------------------------------------------------------------
+int Audio::loudnessRaw() {
+    return m_loudHave ? (int)m_loudRaw : -1;
+}
+//---------------------------------------------------------------------------------------------------------------------
+void Audio::serviceLoudness() {
+#ifndef VS1053_METER_FULL_DB
+  #define VS1053_METER_FULL_DB 100
+#endif
+#ifndef VS1053_METER_PRE_VOL
+  #define VS1053_METER_PRE_VOL 1
+#endif
+    static uint32_t lastMs = 0;
+    const uint32_t now = millis();
+    if (lastMs && (uint32_t)(now - lastMs) < 100) return;
+    lastMs = now ? now : 1;
+    if (!_vuInitalized) return;
+    const int16_t reg = read_register_nowait(SCI_AICTRL3);
+    const uint8_t dbL = (uint8_t)(reg & 0x00FF);
+    const uint8_t dbR = (uint8_t)(reg >> 8);
+    m_loudRaw = (dbL > dbR) ? dbL : dbR;
+    float level = (float)m_loudRaw - (float)VS1053_METER_FULL_DB;
+#if !VS1053_METER_PRE_VOL
+    level += (float)m_lastVolReg * 0.5f;
+#endif
+    if (level > -50.0f) {
+        m_loudAvg = m_loudHave ? (m_loudAvg + (level - m_loudAvg) * (1.0f / 100.0f)) : level;
+        m_loudHave = true;
+    }
 }
 //---------------------------------------------------------------------------------------------------------------------
 void Audio::setTone(int8_t *rtone){                       // Set bass/treble (4 nibbles)
@@ -843,6 +896,8 @@ static const uint32_t M3U8_NO_SEGMENT_WAIT_MS = 2000;
 void Audio::loop(){
 
     if(!m_f_running) return;
+
+    serviceLoudness();
 
     /* Bitrate for streams that never send an icy-br header.  The decoder already holds the value in HDAT0, and
        getAudioCurrentTime() is the routine that reads it through the same l3id3/l3id012 tables SD playback has always

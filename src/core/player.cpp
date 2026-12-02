@@ -33,6 +33,12 @@ static constexpr uint32_t STREAM_SETTLE_MS = 10000;
 // stopped attempt the capped ladder can act on.
 static constexpr uint32_t STREAM_START_DEADLINE_MS = 30000;
 
+struct DbcutWriteTask {
+  uint16_t stationId;
+  uint8_t dBcut;
+  char url[STATION_FIELD_LENGTH];
+};
+
 Player player;
 QueueHandle_t playerQueue;
 
@@ -84,7 +90,7 @@ void Player::init() {
   #endif
   _loadVol(config.store.volume);
   #ifdef USE_ES8311
-    uint8_t i2sVol_init = volToI2S(config.store.volume); /* Also apply stored volume to codec (respecting station ovol via volToI2S) */
+    uint8_t i2sVol_init = volToI2S(config.store.volume); /* Also apply stored volume to codec */
     es.setVolume((uint8_t)map(i2sVol_init, 0, VOLUME_SCALE, 0, 100)); /* Map I2S volume (0..VOLUME_SCALE) to codec volume 0..100 */
   #endif
   #ifdef CONNECT_HTTP_HTTPS_TIMEOUT // macro must be two numbers separated by a comma, ie: 1700, 3700
@@ -242,11 +248,23 @@ void Player::loop() {
         _clearMute();   // explicit volume change is a user action: clear mute
         config.setVolume(requestP.payload);
         config.saveValueButWait(&config.store.volume, (uint8_t)requestP.payload, 3000);
-        uint8_t i2sVol = volToI2S(requestP.payload);
-        Audio::setVolume(i2sVol);
-        #ifdef USE_ES8311
-          es.setVolume((uint8_t)map(i2sVol, 0, VOLUME_SCALE, 0, 100)); /* Map I2S volume (already adjusted for station ovol) 0..VOLUME_SCALE -> codec 0..100 */
-        #endif
+        _loadVol(requestP.payload);
+        break;
+      }
+      case PR_DBCUT: {
+        const uint16_t index = (uint16_t)((uint32_t)requestP.payload >> 16);
+        const int16_t db = (int16_t)(requestP.payload & 0xFFFF);
+        if (index == config.lastStation()) {
+          config.station.dBcut = db;
+          _applyCut((float)db);
+          _dbGlideTo = _dbApplied;
+          _dbPhase = DB_DONE;
+        }
+        break;
+      }
+      case PR_CUTRESET: {
+        _loadVol(config.store.volume);
+        _dbGlideTo = _dbApplied;
         break;
       }
       #ifdef USE_SD
@@ -285,6 +303,7 @@ void Player::loop() {
       default: break;
     }
   }
+  _dbcutTick();
   Audio::loop();
   audioHandlers.tick();  // publishes the title line once a half has settled, or its partner has arrived
 
@@ -466,6 +485,16 @@ void Player::_play(uint16_t stationId) {
     }
   #endif
   if (_status == PLAYING && stationId > 0 && stationId == _playingStationId) return;
+  _dbPhase = DB_IDLE;
+  _dbTickMs = 0;
+  _dbLogMs = 0;
+  _dbAdjustMs = 0;
+  _dbWindow = 0;
+  _dbRepeat = 0;
+  _dbSum = 0.0;
+  _dbN = 0;
+  _dbFadeIn = false;
+  loudnessReset();
   #ifdef USE_SD
     if(config.getMode()==PM_SDCARD && config.store.sdshuffle && stationId > 0 && !_shuffleWalkOwns) {
       _shuffleRestart(stationId);  // Selkecting track manually resets the shuffle
@@ -769,10 +798,7 @@ void Player::stepVol(bool up) {
 uint8_t Player::volToI2S(uint8_t volume) {
   #ifdef USE_ES8311
     // Apply gamma curve for ES3C28P to make low volumes more audible
-    int maxIn = VOLUME_SCALE - config.station.ovol * 3;
-    if (maxIn < 1) maxIn = 1; // avoid division by zero; treat invalid ovol as no reduction
-    if (volume > (uint8_t)maxIn) volume = (uint8_t)maxIn;
-    float vnorm = (float)volume / (float)maxIn; // 0..1
+    float vnorm = (float)volume / (float)VOLUME_SCALE;
     if (vnorm < 0.0f) vnorm = 0.0f;
     if (vnorm > 1.0f) vnorm = 1.0f;
     // Apply a gamma curve (sqrt) to make low volumes more audible and the top end less aggressive
@@ -783,7 +809,7 @@ uint8_t Player::volToI2S(uint8_t volume) {
     if (vol < 0) vol = 0;
     return (uint8_t)vol;
   #else
-    int vol = map(volume, 0, VOLUME_SCALE - config.station.ovol * 3 , 0, VOLUME_SCALE);
+    int vol = map(volume, 0, VOLUME_SCALE, 0, VOLUME_SCALE);
     if (vol > VOLUME_SCALE) vol = VOLUME_SCALE;
     if (vol < 0) vol = 0;
     return vol;
@@ -793,9 +819,215 @@ uint8_t Player::volToI2S(uint8_t volume) {
 void Player::_loadVol(uint8_t volume) {
   uint8_t v = _muted ? 0 : volToI2S(volume);
   setVolume(v);
+  const bool webStation = config.getMode() == PM_WEB;
+  const int cut = webStation ? config.station.dBcut : -1;
+  _applyCut((float)((cut < 0) ? (webStation && config.store.dbcutauto ? DBCUT_AUTO_START_DB : 0) : cut));
   #ifdef USE_ES8311
     es.setVolume((uint8_t)map(v, 0, VOLUME_SCALE, 0, 100));
   #endif
+}
+
+void Player::_applyCut(float db) {
+  if (db < 0.0f) db = 0.0f;
+  if (db > (float)DBCUT_AUTO_MAX) db = (float)DBCUT_AUTO_MAX;
+  _dbApplied = db;
+  setCutDb((config.store.dbcutauto || config.store.dbcutenable) ? db : 0.0f);
+}
+
+void Player::refreshCut() {
+  sendCommand({PR_CUTRESET, 0});
+}
+
+void Player::setStationCut(uint16_t index, int value) {
+  if (config.getMode() != PM_WEB || index != config.lastStation()) return;
+  if (value < 0) value = 0;
+  if (value > DBCUT_AUTO_MAX) value = DBCUT_AUTO_MAX;
+  sendCommand({PR_DBCUT, (int)(((uint32_t)index << 16) | (uint16_t)value)});
+}
+
+void Player::_writeCut(int dBcut) {
+  static volatile bool busy = false;
+  if (busy) return;
+  if (strlen(config.station.url) >= sizeof(((DbcutWriteTask*)nullptr)->url)) {
+    ERRORLOG("dbcut: station URL exceeds write-task buffer");
+    return;
+  }
+  DbcutWriteTask* task = (DbcutWriteTask*)malloc(sizeof(DbcutWriteTask));
+  if (!task) {
+    ERRORLOG("dbcut: could not allocate playlist-write task data");
+    return;
+  }
+  task->stationId = config.lastStation();
+  task->dBcut = (uint8_t)dBcut;
+  strlcpy(task->url, config.station.url, sizeof(task->url));
+  busy = true;
+  if (xTaskCreatePinnedToCore([](void* data) {
+        DbcutWriteTask* taskData = static_cast<DbcutWriteTask*>(data);
+        utility.writeStationCut(taskData->stationId, taskData->url, taskData->dBcut);
+        free(taskData);
+        busy = false;
+        vTaskDelete(NULL);
+      }, "dbcutWrite", 4096, task, LOW_TASK_PRIORITY, nullptr, NETWORK_CORE) != pdPASS) {
+    busy = false;
+    free(task);
+    ERRORLOG("dbcut: playlist-write task did not start");
+  }
+}
+
+void Player::_dbGlideTick() {
+  const float togo = _dbGlideTo - _dbApplied;
+  if (togo > DBCUT_AUTO_STEP_DB) _applyCut(_dbApplied + DBCUT_AUTO_STEP_DB);
+  else if (togo < -DBCUT_AUTO_STEP_DB) _applyCut(_dbApplied - DBCUT_AUTO_STEP_DB);
+  else if (togo != 0.0f) _applyCut(_dbGlideTo);
+}
+
+void Player::_dbAdvanceWindow() {
+  _dbT0 = millis() ? millis() : 1;
+  _dbFadeIn = false;
+  _dbAdjustMs = 0;
+  if (_dbPhase == DB_ESTIMATE) {
+    _dbSum = 0.0;
+    _dbN = 0;
+    loudnessReset();
+    if (++_dbWindow < DBCUT_AUTO_ESTIMATE_WINDOWS) return;
+    _dbPhase = DB_CALCULATE;
+    _dbRepeat = 0;
+    FUNCTIONLOG("Player", "dbcut: station %u estimated %d dB after %u s, now calculating",
+                (unsigned)config.lastStation(), (int)(_dbApplied + 0.5f),
+                (unsigned)(DBCUT_AUTO_ESTIMATE_WINDOWS * (DBCUT_AUTO_ESTIMATE_MS / 1000)));
+    return;
+  }
+  if (++_dbRepeat < 2) return;
+  _dbPhase = DB_DONE;
+  FUNCTIONLOG("Player", "dbcut: station %u done at %d dB (file holds %d dB)",
+              (unsigned)config.lastStation(), (int)(_dbApplied + 0.5f), _dbWritten);
+}
+
+int Player::_dbLeaned() {
+  float mean = (float)(_dbSum / (double)_dbN) - (float)DBCUT_AUTO_REF;
+  if (mean < 0.0f) mean = 0.0f;
+  if (mean > (float)DBCUT_AUTO_MAX) mean = (float)DBCUT_AUTO_MAX;
+  const int anchor = (_dbWritten >= 0) ? _dbWritten : (int)(_dbApplied + 0.5f);
+  const int gap = (int)(mean + 0.5f) - anchor;
+  int leaned = anchor + (gap + (gap > 0 ? 1 : -1)) / 2;
+  if (leaned < 0) leaned = 0;
+  if (leaned > DBCUT_AUTO_MAX) leaned = DBCUT_AUTO_MAX;
+  return leaned;
+}
+
+void Player::_dbcutTick() {
+  if (!config.store.dbcutauto || config.getMode() != PM_WEB || _status != PLAYING) return;
+  const uint32_t now = millis();
+  if (_dbTickMs && (uint32_t)(now - _dbTickMs) < 200) return;
+  _dbTickMs = now ? now : 1;
+
+  if (_dbPhase == DB_IDLE) {
+    const int stored = config.station.dBcut;
+    if (stored >= 0 && !config.store.dbcutautoalways) {
+      _dbPhase = DB_DONE;
+      _applyCut((float)stored);
+      _dbGlideTo = _dbApplied;
+      return;
+    }
+    if (stored < 0 && loudnessDb() <= -50.0f) return;
+    _dbPhase = DB_ESTIMATE;
+    _dbWindow = 0;
+    _dbRepeat = 0;
+    _dbT0 = now ? now : 1;
+    _dbSum = 0.0;
+    _dbN = 0;
+    _dbWritten = stored;
+    _dbFadeIn = stored < 0;
+    loudnessReset();
+    _applyCut((float)(_dbFadeIn ? DBCUT_AUTO_START_DB : stored));
+    _dbGlideTo = _dbApplied;
+    return;
+  }
+  if (_dbPhase == DB_DONE) {
+    _dbGlideTick();
+    return;
+  }
+
+  const uint32_t elapsed = now - _dbT0;
+  if (_dbFadeIn && _dbN) {
+    float aim = (float)(_dbSum / (double)_dbN) - (float)DBCUT_AUTO_REF;
+    if (aim < 0.0f) aim = 0.0f;
+    if (aim > (float)DBCUT_AUTO_MAX) aim = (float)DBCUT_AUTO_MAX;
+    if (elapsed < DBCUT_AUTO_RAMP_MS) {
+      float target = aim + 3.0f;
+      if (target > (float)DBCUT_AUTO_MAX) target = (float)DBCUT_AUTO_MAX;
+      const float k = (float)elapsed / (float)DBCUT_AUTO_RAMP_MS;
+      _applyCut((float)DBCUT_AUTO_START_DB + (target - (float)DBCUT_AUTO_START_DB) * k);
+    } else if (_dbApplied > aim + 1.0f) {
+      _applyCut(_dbApplied - 1.0f);
+    } else if (_dbApplied < aim - 1.0f) {
+      _applyCut(_dbApplied + 1.0f);
+    }
+    _dbGlideTo = _dbApplied;
+  }
+
+  const float measured = loudnessDb();
+  if (measured > -50.0f) {
+    _dbSum += measured;
+    _dbN++;
+  }
+#if DBCUT_LEVEL_LOG
+  if (_dbLogMs == 0 || (uint32_t)(now - _dbLogMs) >= 10000) {
+    _dbLogMs = now ? now : 1;
+    const int raw = loudnessRaw();
+    if (raw >= 0)
+      FUNCTIONLOG("Player", "dbcut: %us meter %d level %.1f dBFS cut %.1f dB",
+                  (unsigned)(elapsed / 1000), raw, measured, _dbApplied);
+    else
+      FUNCTIONLOG("Player", "dbcut: %us level %.1f dBFS cut %.1f dB",
+                  (unsigned)(elapsed / 1000), measured, _dbApplied);
+  }
+#endif
+
+  if (_dbPhase == DB_CALCULATE && _dbN &&
+      (_dbAdjustMs == 0 || (uint32_t)(now - _dbAdjustMs) >= DBCUT_AUTO_ADJUST_MS)) {
+    _dbAdjustMs = now ? now : 1;
+    const int target = _dbLeaned();
+    const int current = (int)(_dbApplied + 0.5f);
+    const int gap = target - current;
+    if (gap) {
+      const int next = current + (gap + (gap > 0 ? 1 : -1)) / 2;
+      config.station.dBcut = next;
+      _dbGlideTo = (float)next;
+    }
+  }
+
+  const uint32_t windowMs = (_dbPhase == DB_ESTIMATE) ? DBCUT_AUTO_ESTIMATE_MS
+                            : ((_dbRepeat == 0) ? DBCUT_AUTO_CALCULATE1_MS : DBCUT_AUTO_CALCULATE2_MS);
+  if (elapsed < windowMs) {
+    _dbGlideTick();
+    return;
+  }
+  if (_dbN == 0) {
+    _dbAdvanceWindow();
+    _dbGlideTick();
+    return;
+  }
+
+  const int inForce = (int)(_dbApplied + 0.5f);
+  if (!(_dbPhase == DB_ESTIMATE && _dbWritten >= 0)) {
+    const int blended = _dbLeaned();
+    if (blended != inForce) {
+      config.station.dBcut = blended;
+      _dbGlideTo = (float)blended;
+      FUNCTIONLOG("Player", "dbcut: station %u %s %u/%u -> %d dB",
+                  (unsigned)config.lastStation(),
+                  (_dbPhase == DB_ESTIMATE) ? "estimate" : "calculate",
+                  (unsigned)((_dbPhase == DB_ESTIMATE) ? _dbWindow + 1 : _dbRepeat + 1),
+                  (unsigned)((_dbPhase == DB_ESTIMATE) ? DBCUT_AUTO_ESTIMATE_WINDOWS : 2), blended);
+    }
+    if (_dbPhase == DB_CALCULATE && blended != _dbWritten) {
+      _dbWritten = blended;
+      _writeCut(blended);
+    }
+  }
+  _dbAdvanceWindow();
+  _dbGlideTick();
 }
 
 void Player::setVol(uint8_t volume) {

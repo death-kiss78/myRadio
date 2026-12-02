@@ -39,7 +39,7 @@ bool CommandHandler::isBlockedForSource(const char *command, CommandSource sourc
     "getindex", "getactive",
     "getsystem", "getscreen", "getscreensaver", "getlocale", "getcontrols", "getweather", "getmqtt", "getbattery", "getmute",
     "curated_import", "loadindex", "loadplaylist",
-    "newmode", "locale_webui", "plvalidate",
+    "newmode", "locale_webui", "plvalidate", "dBcut",
     "irbtn", "chkid", "irclr"
   );
 }
@@ -151,6 +151,14 @@ bool CommandHandler::exec(const char *command, const char *value, uint8_t cid, C
   if (cmdIs(command, "getmqtt"))     { netserver.requestOnChange(GETMQTT, cid); return true; }
   if (cmdIs(command, "getbattery"))  { netserver.requestOnChange(GETBATTERY, cid); return true; }
   if (cmdIs(command, "getmute"))     { netserver.requestOnChange(MUTESTATE, cid); return true; }
+  if (cmdIs(command, "dBcut")) {
+    unsigned index = 0;
+    int db = 0;
+    if (value && sscanf(value, "%u,%d", &index, &db) == 2) {
+      player.setStationCut((uint16_t)index, db);
+    }
+    return true;
+  }
 
   /* Options: Controls */
   if (cmdIs(command, "smartstart"))     { config.saveValue(&config.store.smartstart, static_cast<bool>(atoi(value))); return true; }
@@ -295,6 +303,20 @@ bool CommandHandler::exec(const char *command, const char *value, uint8_t cid, C
   /* Options: System */
   if (cmdIs(command, "wifiscan"))    { config.saveValue(&config.store.wifiscanbest, static_cast<bool>(atoi(value))); return true; }
   if (cmdIs(command, "autoupdate"))  { config.saveValue(&config.store.autoupdate, static_cast<bool>(atoi(value))); return true; }
+  if (cmdIs(command, "dbcutauto")) {
+    config.saveValue(&config.store.dbcutauto, static_cast<bool>(atoi(value)));
+    player.refreshCut();
+    return true;
+  }
+  if (cmdIs(command, "dbcutautoalways")) {
+    config.saveValue(&config.store.dbcutautoalways, static_cast<bool>(atoi(value)));
+    return true;
+  }
+  if (cmdIs(command, "dbcutenable")) {
+    config.saveValue(&config.store.dbcutenable, static_cast<bool>(atoi(value)));
+    player.refreshCut();
+    return true;
+  }
   if (cmdIs(command, "ehdp"))        { config.saveValue(&config.store.ehdp, static_cast<bool>(atoi(value))); return true; }
   if (cmdIs(command, "ehdpname"))    { config.saveValue(config.store.ehdpname, value); network.ehDPinit(); return true; }
   if (cmdIs(command, "mdnsname"))    { config.saveValue(config.store.mdnsname, value); netserver.restartMdns(); return true; }

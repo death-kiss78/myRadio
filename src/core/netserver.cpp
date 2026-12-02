@@ -691,12 +691,15 @@ void NetServer::processQueue() {
                                   config.store.weatherkey,
                                   config.store.weathersyncinterval);
                                   break;
-      case GETSYSTEM:     snprintf(wsbuf, sizeof(wsbuf), "{\"wifiscan\":%d,\"ehdp\":%d,\"ehdpname\":\"%s\",\"mdns\":\"%s\",\"autoupdate\":%d}",
+      case GETSYSTEM:     snprintf(wsbuf, sizeof(wsbuf), "{\"wifiscan\":%d,\"ehdp\":%d,\"ehdpname\":\"%s\",\"mdns\":\"%s\",\"autoupdate\":%d,\"dbcutauto\":%d,\"dbcutautoalways\":%d,\"dbcutenable\":%d}",
                                   config.store.wifiscanbest,
                                   config.store.ehdp,
                                   config.store.ehdpname,
                                   config.store.mdnsname,
-                                  config.store.autoupdate);
+                                  config.store.autoupdate,
+                                  config.store.dbcutauto,
+                                  config.store.dbcutautoalways,
+                                  config.store.dbcutenable);
                                   break;
       case GETMQTT:       snprintf(wsbuf, sizeof(wsbuf), "{\"mqttenable\":%d,\"mqtthost\":\"%s\",\"mqttport\":\"%d\",\"mqttuser\":\"%s\",\"mqttpass\":\"%s\",\"mqtttopic\":\"%s\"}",
                                   config.store.mqttenable,

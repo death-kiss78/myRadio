@@ -527,6 +527,8 @@ All modules in `src/core/` follow the **class + global instance** pattern:
 - `station_t` fields (`name`, `url`, `title`) are sized by `STATION_FIELD_LENGTH` (170, defined in `config.h`).
   These are RAM-only fields — not NVS-stored. `BUFLEN` has been retired; use `STATION_FIELD_LENGTH` for station metadata
   buffers across the codebase.
+- `station_t.dBcut` is the current web station's saved cut (`-1` means unmeasured; `0..24` are dB). The persistent
+  `config_t` switches are `dbcutauto` and `dbcutautoalways` (default `true`) and `dbcutenable` (default `false`).
 - `SD_PATH_LENGTH` (256, defined in `sdmanager.h`) is used for SD filesystem path buffers where paths may exceed 170
   bytes.
 - `Config::keyMap` declaration controls Preferences key mapping.
@@ -588,6 +590,8 @@ All modules in `src/core/` follow the **class + global instance** pattern:
   - LittleFS mount and Config-owned required-file checks used during playlist-mode initialization
   - version marker management (`/data/ehradio.ver`)
   - load/save the debounced Web-stream resume hint (`/data/laststation.url`)
+  - persist the dBcut switches under `dbcutauto`, `dbcutautoalways` and `dbcutenable`; their initial defaults are
+    seeded as enabled, enabled and disabled respectively
   - playlist-mode initialization and file-presence checks before delegating playlist indexing/load helpers to `utility`
   - canonical LittleFS asset allowlists (`Config::wwwFiles[]`, `Config::dataFiles[]`) used by startup recovery and
     file-maintenance flows
@@ -1094,6 +1098,12 @@ thinks the radio forgot everything. The loader-side wait (`plans/network-recover
   - station play/stop/toggle/next/prev flow
   - exact-match-first URL playback routing for `playurl` / preview resume (`queueResolvedUrl`, `resumeLastWebSource`)
   - volume conversion (`volToI2S`) including ES8311 path
+  - dBcut attenuation and automatic web-station learning: Auto starts unmeasured stations at 12 dB, samples three
+    10-second estimate windows, then calculates over 5-minute and 10-minute windows. Auto Always repeats learning for
+    saved cuts; otherwise a saved cut is used directly. A background task writes the learned value only after the
+    playlist row's index and URL still match.
+  - `dBcut=stationId,value` is a temporary active-station preview; the playlist editor's Save/upload path is what
+    persists an edited value.
   - SD/web mode specific playback behavior
   - error reporting and display/net updates
   - command queue depth: `xQueueCreate(10, ...)` — increased from 5 to prevent queue overflow during rapid mode-switch
@@ -1515,6 +1525,7 @@ thinks the radio forgot everything. The loader-side wait (`plans/network-recover
   deep sleep (both minutes); an omitted or zero wake duration leaves the timer wake source disabled. The HTTP
   handler folds the two into one comma-encoded `sleep=sfor,after` command and skips the bare `after`.
 - HTTP + WebSocket + upload/update + search/curated orchestration.
+- `GETSYSTEM` includes the three dBcut setting values used by the options page.
 - **`PLVALIDATE`** (a new `requestType_e`) carries the Playlist Validator's progress: start/count, one `{i, r}`
   per station, then done. See `src/core/playlistvalidator.cpp`.
 - **`MUTESTATE`** (a new `requestType_e`; not named `MUTE`, which `icons.h` already owns) carries
@@ -1644,6 +1655,7 @@ thinks the radio forgot everything. The loader-side wait (`plans/network-recover
 
 ## `src/core/commandhandler.h` / `commandhandler.cpp`
 - `commandhandler.h` declares command execution API for command strings.
+- The `dBcut` editor-preview command is WebSocket-only; the three persistent options are handled in the System section.
 - **`DSP_TFT` / `DSP_OLED` exist only in a translation unit that includes `../displays/dspcore.h`,** the driver
   dispatcher that defines them from `DSP_MODEL`; `display.h` does not pull it in. The `theme` command guards its
   `display.applyTheme()` with `#if defined(DSP_TFT)` because OLED has no display palette (there the id is only the
@@ -2501,7 +2513,11 @@ thinks the radio forgot everything. The loader-side wait (`plans/network-recover
       shared command-line parser: bare URL, `key=value`, `key(value)`, `key value` or a bare key, plus trimming, one
       layer of wrapping quotes, and the `play` value-shape handling (`play` alone becomes `start`, `play <url>` becomes
       `burl`)
-  - playlist CSV parsing and station lookup/load helpers
+  - playlist parsing accepts legacy tab rows and canonical `<name> <URL> <value>` rows, parsing the final fields from
+    the right. Only tagged `dB0`..`dB24` values are measured; bare `0` and legacy numeric ovol values are unmeasured.
+    Startup rewrites legacy rows to the canonical space-separated form even if the index already exists.
+  - playlist station lookup/load helpers and learner write-back; writes run outside the audio task and verify both
+    station index and URL before replacing the playlist through temporary and backup files.
   - **`playlistLength()` derives the SD count from the index file - `(size - 8) / 4` - and opens and closes it on every
     call**, so it is not free on the main loop: `player.next()`, `player.prev()`, `loadStation()` and `findStationByUrl()`
     all call it, plus the web handlers. **It returns `uint16_t`, which is what caps the library at 65,535 tracks - and at
@@ -5456,6 +5472,10 @@ The contract now:
 - Both audio libraries pin their `PeriodicTask` (audio decode loop) to `m_audioTaskCoreId`.
 - `src/core/player.cpp` `Player::init()` calls `setAudioTaskCore(AUDIO_CORE)` to set this explicitly (defaults to Core
   0).
+- The shared dBcut learner gets pre-gain loudness from I2S stereo PCM in 50 ms blocks (the block threshold counts both
+  channels); the ffmpeg tool uses 8192-byte blocks, about 46 ms. VS1053 loudness comes from patch-dependent
+  `SCI_AICTRL3`; builds without that patch can apply saved cuts but cannot auto-learn them.
+- Both backends expose dB attenuation independently of the ordinary volume control.
 
 ### Core 1 — Everything Else
 
