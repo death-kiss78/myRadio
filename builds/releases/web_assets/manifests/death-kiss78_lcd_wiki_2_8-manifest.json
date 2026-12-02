@@ -1,6 +1,6 @@
 {
   "name": "myRadio - LCD Wiki 2.8",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "builds": [
     {
       "chipFamily": "ESP32-S3",
