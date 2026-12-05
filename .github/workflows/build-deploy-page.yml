@@ -147,6 +147,134 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Stage older releases under docs/versions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASES_TO_KEEP: '10'
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, posixpath, re, shutil, subprocess
+          from urllib.error import URLError
+          from urllib.parse import quote
+          from urllib.request import urlopen
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          keep = int(os.environ["RELEASES_TO_KEEP"])
+          raw = f"https://raw.githubusercontent.com/{repo}"
+          root = pathlib.Path("docs/versions")
+
+          def fetch(url):
+              with urlopen(url, timeout=30) as response:
+                  return response.read()
+
+          listed = subprocess.run(
+              ["gh", "release", "list", "--repo", repo, "--limit", "1000",
+               "--json", "tagName,publishedAt,isPrerelease"],
+              capture_output=True, text=True, check=True)
+          releases = [
+              entry for entry in json.loads(listed.stdout or "[]")
+              if not entry.get("isPrerelease") and entry.get("tagName")
+          ]
+          releases.sort(key=lambda entry: entry.get("publishedAt") or "", reverse=True)
+
+          versions = []
+          folders = set()
+          for entry in releases:
+              tag = entry["tagName"]
+              folder = re.sub(r"[^A-Za-z0-9._-]", "_", tag)
+              if folder in ("", ".", "..") or folder in folders:
+                  print(f"::warning title=Version skipped::{tag}: invalid or duplicate folder")
+                  continue
+
+              target = root / folder
+              try:
+                  tag_url = f"{raw}/{quote(tag, safe='')}/builds/releases/web_assets/"
+                  info_text = fetch(f"{tag_url}firmware-info.json")
+                  info = json.loads(info_text)
+                  variants = info.get("variants") if isinstance(info, dict) else None
+                  if not isinstance(variants, list) or not variants:
+                      raise RuntimeError("firmware-info.json has no variants")
+
+                  shutil.rmtree(target, ignore_errors=True)
+                  (target / "firmware").mkdir(parents=True)
+                  download = subprocess.run(
+                      ["gh", "release", "download", tag, "--repo", repo, "--pattern", "*.bin",
+                       "--dir", str(target / "firmware")],
+                      capture_output=True, text=True)
+                  if download.returncode != 0:
+                      raise RuntimeError(download.stderr.strip() or "firmware download failed")
+                  if not any((target / "firmware").glob("*.bin")):
+                      raise RuntimeError("release contains no .bin assets")
+
+                  for variant in variants:
+                      manifest = variant.get("manifest") if isinstance(variant, dict) else None
+                      if not isinstance(manifest, str):
+                          raise RuntimeError("variant has no manifest path")
+                      manifest_path = pathlib.PurePosixPath(manifest)
+                      if manifest_path.is_absolute() or ".." in manifest_path.parts:
+                          raise RuntimeError(f"unsafe manifest path: {manifest}")
+
+                      manifest_url = tag_url + quote(manifest_path.as_posix(), safe="/")
+                      manifest_text = fetch(manifest_url)
+                      manifest_data = json.loads(manifest_text)
+                      manifest_target = target.joinpath(*manifest_path.parts)
+                      manifest_target.parent.mkdir(parents=True, exist_ok=True)
+                      manifest_target.write_bytes(manifest_text)
+
+                      builds = manifest_data.get("builds") if isinstance(manifest_data, dict) else None
+                      if not isinstance(builds, list) or not builds:
+                          raise RuntimeError(f"{manifest} has no builds")
+                      for build in builds:
+                          parts = build.get("parts", []) if isinstance(build, dict) else []
+                          for part in parts:
+                              asset = part.get("path") if isinstance(part, dict) else None
+                              if not isinstance(asset, str):
+                                  raise RuntimeError(f"{manifest} has an invalid part path")
+                              asset_path = posixpath.normpath(
+                                  posixpath.join(manifest_path.parent.as_posix(), asset))
+                              if asset_path.startswith(("../", "/")) or asset_path in ("..", "."):
+                                  raise RuntimeError(f"{manifest} references an unsafe asset: {asset}")
+                              if not (target / asset_path).is_file():
+                                  raise RuntimeError(f"{manifest} asset is missing: {asset_path}")
+
+                      filesystem = manifest_data.get("filesystem")
+                      if filesystem:
+                          asset = filesystem.get("path") if isinstance(filesystem, dict) else None
+                          if not isinstance(asset, str):
+                              raise RuntimeError(f"{manifest} has an invalid filesystem path")
+                          asset_path = posixpath.normpath(
+                              posixpath.join(manifest_path.parent.as_posix(), asset))
+                          if asset_path.startswith(("../", "/")) or asset_path in ("..", "."):
+                              raise RuntimeError(f"{manifest} references an unsafe asset: {asset}")
+                          if not (target / asset_path).is_file():
+                              raise RuntimeError(f"{manifest} filesystem image is missing: {asset_path}")
+
+                  (target / "firmware-info.json").write_bytes(info_text)
+
+                  versions.append({
+                      "tag": tag,
+                      "folder": f"versions/{folder}/",
+                      "date": entry.get("publishedAt", ""),
+                  })
+                  folders.add(folder)
+                  print(f"[OK] {tag}: {len(list((target / 'firmware').glob('*.bin')))} images")
+              except (OSError, ValueError, URLError, RuntimeError, subprocess.SubprocessError) as exc:
+                  shutil.rmtree(target, ignore_errors=True)
+                  print(f"::warning title=Version skipped::{tag}: {exc}")
+
+              if len(versions) == keep:
+                  break
+
+          root.mkdir(parents=True, exist_ok=True)
+          index = root / "index.json"
+          if versions:
+              index.write_text(json.dumps({"versions": versions}, indent=2) + "\n", encoding="utf-8")
+              print(f"[OK] versions/index.json: {', '.join(version['tag'] for version in versions)}")
+          else:
+              index.unlink(missing_ok=True)
+              print("::warning title=No versions staged::the flasher will use the current release only")
+          PY
+
       - name: Debug - Show docs structure before build
         run: |
           echo "📂 Docs folder structure:"

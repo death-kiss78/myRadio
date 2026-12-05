@@ -444,6 +444,11 @@
                 After connecting to to the network, the WebUI files will then be downloaded.
             </div>
 
+            <div class="firmware-selector" id="version-wrap" style="display: none;">
+                <label for="version-select">Release:</label>
+                <select id="version-select"></select>
+            </div>
+
             <div class="firmware-selector">
                 <label for="firmware-select">Select Firmware:</label>
                 <select id="firmware-select">
@@ -629,6 +634,8 @@
         // ---------------------------------------------------------------------------
         const $ = (id) => document.getElementById(id);
 
+        const versionSelect = $('version-select');
+        const versionWrap = $('version-wrap');
         const firmwareSelect = $('firmware-select');
         const eraseFirst = $('erase-first');
         const flashBaudSelect = $('flash-baud');
@@ -665,6 +672,7 @@
         // State
         // ---------------------------------------------------------------------------
         let firmwareData = null;
+        let releaseBase = PAGES_BASE;
         let esptoolPromise = null;
         let improvSdkPromise = null;
 
@@ -885,9 +893,33 @@
         // ---------------------------------------------------------------------------
         // Firmware info
         // ---------------------------------------------------------------------------
+        async function loadVersions() {
+            try {
+                const response = await fetch(`${PAGES_BASE}versions/index.json?t=${Date.now()}`);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const index = await response.json();
+                const versions = Array.isArray(index.versions) ? index.versions : [];
+                if (versions.length === 0) return;
+
+                versionSelect.innerHTML = '';
+                for (const [position, entry] of versions.entries()) {
+                    const option = document.createElement('option');
+                    option.value = entry.folder;
+                    option.textContent = `${entry.tag || entry.folder}${position === 0 ? ' (current)' : ''}`;
+                    versionSelect.appendChild(option);
+                }
+                versionWrap.style.display = '';
+                versionSelect.value = versions[0].folder;
+                releaseBase = `${PAGES_BASE}${versions[0].folder}`;
+                log(`Release list loaded: ${versions.length} version(s); using ${versions[0].tag || versions[0].folder}.`);
+            } catch (err) {
+                log(`No release list available (${err.message}); using the current release only.`);
+            }
+        }
+
         async function loadFirmwareInfo() {
             try {
-                const url = `${PAGES_BASE}firmware-info.json?t=${Date.now()}`;
+                const url = `${releaseBase}firmware-info.json?t=${Date.now()}`;
                 log(`Fetching ${url}`);
                 const response = await fetch(url);
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -1035,7 +1067,7 @@
                 port = await requestPort();
                 log(`Port opened: ${port.getInfo ? JSON.stringify(port.getInfo()) : 'unknown'}`);
 
-                const manifestUrl = new URL(variant.manifest, PAGES_BASE).href;
+                const manifestUrl = new URL(variant.manifest, releaseBase).href;
                 log(`Manifest: ${manifestUrl}`);
                 const manifestResponse = await fetch(manifestUrl);
                 if (!manifestResponse.ok) throw new Error(`Manifest download failed: HTTP ${manifestResponse.status}`);
@@ -1527,6 +1559,15 @@
         logsStartButton.addEventListener('click', onLogsStart);
         logsStopButton.addEventListener('click', onLogsStop);
 
+        versionSelect.addEventListener('change', async () => {
+            if (flashBusy) return;
+            releaseBase = `${PAGES_BASE}${versionSelect.value}`;
+            firmwareData = null;
+            firmwareSelect.innerHTML = '<option value="">Loading available firmware...</option>';
+            flashButton.disabled = true;
+            await loadFirmwareInfo();
+        });
+
         async function init() {
             if (!serialSupported) {
                 setFlashStatus('error', 'Web Serial is not available',
@@ -1539,6 +1580,7 @@
                 improvConnectButton.disabled = false;
                 logsStartButton.disabled = false;
             }
+            await loadVersions();
             await loadFirmwareInfo();
         }
 

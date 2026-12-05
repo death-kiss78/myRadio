@@ -75,8 +75,12 @@ is defined. They share their defect classes, and the same bug has repeatedly app
   the `littlefs` row) and writes a non-standard `filesystem` entry (`path`, `offset`, `size`) into every manifest.
   ESP Web Tools ignores it; `docs/flasher.html` uses it to write the WebUI filesystem when "Full reinstall" is ticked,
   which is why that path skips the first-boot format and the later download of the web files.
-- `.github/workflows/build-deploy-page.yml` deploys Pages on `release.published`, and on branch/manual runs it preserves
-  the currently published `firmware-info.json` and manifests instead of overwriting them from `builds/*/web_assets`.
+- `.github/workflows/build-deploy-page.yml` deploys Pages after release workflows and on branch/manual runs. It
+  stages up to 10 stable releases under `docs/versions/<tag>/` with their tagged manifests and release binaries,
+  then writes `docs/versions/index.json` from the versions staged successfully. `docs/flasher.html` reads that
+  index and defaults to the newest release; if the index is unavailable, it loads the root firmware metadata.
+  Branch/manual runs preserve the currently published root `firmware-info.json` and manifests instead of
+  overwriting them from `builds/*/web_assets`.
 - `.github/workflows/update-timezones.json-automatically.yml` checks out using `DEPLOY_KEY` and pushes over SSH to
   `dev`, enabling ruleset bypass configured for Deploy keys.
 

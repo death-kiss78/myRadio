@@ -16,7 +16,7 @@ used in myoptions.h when compiling.
 myoptions.h should exist in the root folder.
 You can use the myoptions.h and platformio.ini generator:
 https://death-kiss78.github.io/myRadio/myoptions/generator.html
-or examine the examples in builds/trip5 and make your own!
+or examine the examples in builds/death-kiss78 and make your own!
 
 ********************************************************/
 
