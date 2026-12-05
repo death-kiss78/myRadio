@@ -415,7 +415,7 @@
     <div class="container">
         <div class="header">
             <a href="https://death-kiss78.github.io/myRadio" target="_blank"><img src="./images/logo-color.png" alt="myRadio" style="height: 160px;"></a>
-            <p id="release-version">Release: Loading...</p>
+            <p><b id="release-version">Latest version: Loading...</b></p>
             <p>myRadio Flasher</p>
         </div>
 
@@ -575,8 +575,6 @@
         <a href="https://github.com/death-kiss78" target="_blank">
             <img src="https://raw.githubusercontent.com/death-kiss78/myRadio/main/images/death-kiss78.gif" alt="DeaTh-KiSS">
         </a>
-        <p style="margin: 10px 0 5px; color: #ccc;">Flashing by <a href="https://github.com/espressif/esptool-js" target="_blank" style="color: #667eea;">esptool-js</a>,
-            provisioning by <a href="https://github.com/esphome/improv-wifi-serial-sdk" target="_blank" style="color: #667eea;">Improv</a></p>
     </div>
 
     <script type="module">
@@ -905,7 +903,7 @@
                 for (const [position, entry] of versions.entries()) {
                     const option = document.createElement('option');
                     option.value = entry.folder;
-                    option.textContent = `${entry.tag || entry.folder}${position === 0 ? ' (current)' : ''}`;
+                    option.textContent = `${entry.tag || entry.folder}${position === 0 ? ' (latest)' : ''}`;
                     versionSelect.appendChild(option);
                 }
                 versionWrap.style.display = '';
@@ -939,7 +937,7 @@
         function populateSelect() {
             firmwareSelect.innerHTML = '<option value="">-- Select your firmware --</option>';
             if (firmwareData.version) {
-                $('release-version').textContent = `Release: ${firmwareData.version}`;
+                $('release-version').textContent = `Latest version: ${firmwareData.version}`;
             }
             firmwareData.variants.forEach((variant) => {
                 const option = document.createElement('option');
