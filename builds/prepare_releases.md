@@ -6,6 +6,8 @@ This script proves the tree is releasable and then generates the release metadat
 
 Nothing under `releases/` is written until the build has passed, so a tree that does not compile can never produce release metadata that looks finished.
 
+The repository-root `version.h` is the single source of `RADIOVERSION`. `src/core/options.h` includes it so the firmware and generated release manifests use the same version. The `prepare_release` workflow increments the patch in `version.h`.
+
 ### Files Generated
 
 - `releases/firmware.txt`: Machine-readable list of all firmware variants

@@ -322,10 +322,10 @@ def validate_build_naming(script_dir):
     return errors
 
 
-def get_version_from_options_h():
-    options_h = Path(__file__).parent.parent / 'src' / 'core' / 'options.h'
-    if options_h.exists():
-        for line in options_h.read_text(encoding='utf-8').splitlines():
+def get_version_from_version_h():
+    version_h = Path(__file__).parent.parent / 'version.h'
+    if version_h.exists():
+        for line in version_h.read_text(encoding='utf-8').splitlines():
             if '#define RADIOVERSION' in line:
                 m = re.search(r'"([^"]+)"', line)
                 if m:
@@ -430,7 +430,7 @@ def generate_esp_web_tools_manifests(firmwares, output_dir, version='', filesyst
     filesystem_images = filesystem_images or {}
     
     if not version:
-        version = get_version_from_options_h()
+        version = get_version_from_version_h()
     
     # Create manifests directory
     manifests_dir = output_dir / 'manifests'
@@ -443,7 +443,7 @@ def generate_esp_web_tools_manifests(firmwares, output_dir, version='', filesyst
     manifests_dir.mkdir(parents=True, exist_ok=True)
 
     if not version:
-        version = get_version_from_options_h()
+        version = get_version_from_version_h()
 
     for board_env, chip_family, fw_env, friendly_name, _ in firmwares:
         bl_offset = 0 if chip_family == 'ESP32-S3' else 4096
@@ -478,7 +478,7 @@ def generate_esp_web_tools_manifests(firmwares, output_dir, version='', filesyst
 
 def generate_firmware_info_json(firmwares, output_path, version=''):
     if not version:
-        version = get_version_from_options_h()
+        version = get_version_from_version_h()
 
     variants = sorted(
         [

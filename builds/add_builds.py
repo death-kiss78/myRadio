@@ -149,10 +149,10 @@ def non_builds_changes(paths):
 
 
 def radionversion():
-    options_h = REPO_ROOT / "src" / "core" / "options.h"
-    if not options_h.exists():
+    version_h = REPO_ROOT / "version.h"
+    if not version_h.exists():
         return ""
-    match = re.search(r'#define\s+RADIOVERSION\s+"([^"]+)"', options_h.read_text(encoding="utf-8", errors="ignore"))
+    match = re.search(r'#define\s+RADIOVERSION\s+"([^"]+)"', version_h.read_text(encoding="utf-8", errors="ignore"))
     return match.group(1) if match else ""
 
 

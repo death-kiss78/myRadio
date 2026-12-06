@@ -52,6 +52,8 @@ is defined. They share their defect classes, and the same bug has repeatedly app
 - `platformio.ini` selects environment, included libraries, and included source files.
 - The root project uses its maintained ESPFileUpdater copy from `lib/ESPFileUpdater`; keep its HTTP request timeout
   separate from the library's readiness timeout.
+- Root `version.h` is the single source of `RADIOVERSION`; `src/core/options.h` includes it so firmware code and
+  release tooling share the same version. The release preparation workflow increments and commits `version.h`.
 - `myoptions.h` selects hardware profile + defaults.
 - `src/core/options.h` resolves all defaults/fallbacks and feature flags.
 - `.github/workflows/build-release-firmware.yml` verifies generated contributor release artifacts by re-running

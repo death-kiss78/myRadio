@@ -31,9 +31,9 @@ jobs:
           import re
           from pathlib import Path
 
-          options = Path("src/core/options.h")
+          version_file = Path("version.h")
 
-          text = options.read_text(encoding="utf-8")
+          text = version_file.read_text(encoding="utf-8")
 
           m = re.search(
               r'#define\s+RADIOVERSION\s+"(\d+)\.(\d+)\.(\d+)"',
@@ -65,7 +65,7 @@ jobs:
               text
           )
 
-          options.write_text(text, encoding="utf-8")
+          version_file.write_text(text, encoding="utf-8")
 
           with open("version.txt", "w") as f:
               f.write(version)
@@ -90,7 +90,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add src/core/options.h
+          git add version.h
           git add builds/releases/
 
           git commit -m "Release ${VERSION}" || echo "Nothing to commit"

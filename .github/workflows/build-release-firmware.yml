@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (blank defaults to RADIOVERSION, e.g., 1.0.5)'
+        description: 'Release version (blank defaults to version.h, e.g., 1.0.5)'
         required: false
         default: ''
         type: string
@@ -132,8 +132,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             VERSION="$INPUT_VERSION"
             if [ -z "$VERSION" ]; then
-              VERSION=$(grep -oP '#define RADIOVERSION "\K[^"]+' src/core/options.h || true)
-              echo "ℹ️ No version input; using RADIOVERSION: ${VERSION}"
+              VERSION=$(grep -oP '#define RADIOVERSION "\K[^"]+' version.h || true)
+              echo "ℹ️ No version input; using version.h RADIOVERSION: ${VERSION}"
             fi
           else
             VERSION=${GITHUB_REF#refs/tags/}
@@ -149,16 +149,16 @@ jobs:
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
           echo "tag=${VERSION}" >> $GITHUB_OUTPUT
           echo "Final version: ${VERSION}"
-          echo "myRadio Version $(grep -oP '#define RADIOVERSION "\K[^"]+' src/core/options.h)" > version.txt
+          echo "myRadio Version $(grep -oP '#define RADIOVERSION "\K[^"]+' version.h)" > version.txt
 
-      - name: Validate version matches options.h
+      - name: Validate version matches version.h
         run: |
           EXPECTED_VERSION="${{ steps.get_version.outputs.version }}"
-          ACTUAL_VERSION=$(grep -oP '#define RADIOVERSION "\K[^"]+' src/core/options.h)
+          ACTUAL_VERSION=$(grep -oP '#define RADIOVERSION "\K[^"]+' version.h)
           echo "Expected: ${EXPECTED_VERSION}"
           echo "Actual:   ${ACTUAL_VERSION}"
           if [ "${EXPECTED_VERSION}" != "${ACTUAL_VERSION}" ]; then
-            echo "❌ Version mismatch! Update RADIOVERSION in src/core/options.h to \"${EXPECTED_VERSION}\""
+            echo "❌ Version mismatch! Update RADIOVERSION in version.h to \"${EXPECTED_VERSION}\""
             exit 1
           fi
           echo "✅ Version validation passed"
