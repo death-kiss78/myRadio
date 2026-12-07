@@ -46,14 +46,14 @@
         .firmware-section {
             margin: 30px 0;
             padding: 25px;
-            background: #f8f9fa;
+            background: #7cb5ef;
             border-radius: 8px;
-            border: 1px solid #e9ecef;
+            border: 3px solid #0c3762;
         }
 
         .firmware-section h3 {
             margin-top: 0;
-            color: #333;
+            color: #333030;
         }
 
         .firmware-selector {
@@ -409,14 +409,25 @@
         .footer a:hover {
             text-decoration: underline;
         }
+		
+		.srvo {
+			display: flex;
+			flex-direction: row;
+			gap: 15px;
+			align-items: center;
+		}
+		
+		.srvo .firmware-selector {
+			flex: 1;
+		}
+		
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
-            <a href="https://death-kiss78.github.io/myRadio" target="_blank"><img src="./images/logo-color.png" alt="myRadio" style="height: 160px;"></a>
-            <p><b id="release-version">Latest version: Loading...</b></p>
-            <p>myRadio Flasher</p>
+            <a href="https://death-kiss78.github.io/myRadio" target="_blank"><img src="./images/logo-color.png" alt="myRadio" style="height: 160px; float: left;"></a>
+            <p><strong>myRadio Flasher</strong><br><i id="release-version">Latest version: Loading...</i></p>
         </div>
 
         <div class="firmware-section">
@@ -444,6 +455,7 @@
                 After connecting to to the network, the WebUI files will then be downloaded.
             </div>
 
+            <div class="srvo">
             <div class="firmware-selector" id="version-wrap" style="display: none;">
                 <label for="version-select">Release:</label>
                 <select id="version-select"></select>
@@ -455,13 +467,9 @@
                     <option value="">Loading available firmware...</option>
                 </select>
             </div>
-
-            <div class="field checkbox">
-                <input type="checkbox" id="erase-first">
-                <label for="erase-first">Full install: erase flash, flash firmware and file system
-                                        (wipes all settings and files)</label>
             </div>
 
+            <div class="srvo">
             <div class="firmware-selector">
                 <label for="flash-baud">Flash speed</label>
                 <select id="flash-baud">
@@ -469,6 +477,11 @@
                     <option value="460800">Safer: 460800 baud - use if Fast fails</option>
                     <option value="115200">Slowest: 115200 baud - last resort</option>
                 </select>
+            </div>
+            <div class="firmware-selector">
+                <input type="checkbox" id="erase-first">
+                <label for="erase-first">Full install: erase flash, flash firmware and file system (wipes all settings and files)</label>
+            </div>
             </div>
 
             <div class="install-section">
@@ -561,16 +574,9 @@
             </details>
         </div>
 
-        <!-- ================================ NOTES ================================ -->
-        <div class="firmware-section">
-            <h3>No luck here?</h3>
-            <ul style="line-height: 1.7;">
-                <li>Try the <a href="./firmware.html" style="color: #0273a5;">ESP Web Tools flasher</a>.</li>
-            </ul>
-        </div>
     </div>
 
-    <div class="footer" style="background: #1a1a1a; color: white; text-align: center; padding: 30px 40px; margin-top: 0; border-top: 1px solid #333;">
+    <div class="footer" style="background: #59c41f; color: white; text-align: center; padding: 30px 40px; margin-top: 0; border-top: 5px solid #542e2e;">
         <!-- <p>Forked by XYZ from</p> -->
         <a href="https://github.com/death-kiss78" target="_blank">
             <img src="https://raw.githubusercontent.com/death-kiss78/myRadio/main/images/death-kiss78.gif" alt="DeaTh-KiSS">
