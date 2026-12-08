@@ -28,7 +28,7 @@ const BootData _bootConfig PROGMEM = {
 
 const char _layoutNames[][64] PROGMEM = {
     "Default",
-    "BoomBox (VaraiTamas)",
+    "BoomBox",
 };
 
 /* LAYOUT DEFINITIONS */
@@ -36,7 +36,7 @@ const char _layoutNames[][64] PROGMEM = {
 const LayoutData _layouts[] PROGMEM = {
     {   // Default
         /* SCROLLS             {{ offset, top, fontsize, align }, width } */
-        .metaConf            = {{ TFT_BORDER, TFT_BORDER, 3, WA_LEFT }, MAX_WIDTH },
+        .metaConf            = {{ TFT_BORDER, TFT_BORDER, 3, WA_LEFT }, 260 },
         .title1Conf          = {{ TFT_BORDER, 48, 2, WA_LEFT }, MAX_WIDTH-44 },
         .title2Conf          = {{ TFT_BORDER, 72, 2, WA_LEFT }, MAX_WIDTH-44 },
         .playlistConf        = {{ TFT_BORDER, 112, 2, WA_LEFT }, MAX_WIDTH },
@@ -48,7 +48,7 @@ const LayoutData _layouts[] PROGMEM = {
         .metaBGConf          = {{ 0, 0, 0, 0 }, DSP_WIDTH, 38, false },
         .metaBGConfInv       = {{ 0, 38, 0, 0 }, DSP_WIDTH, 1, false },
         .underLineConf       = { }, // unused
-        .overLineConf        = { }, // unused
+        .overLineConf        = {{ 8, 47, 0, 0 }, 70, 53, true },
         .playlBGConf         = {{ 0, 107, 0, 0 }, DSP_WIDTH, 24, false },
         /* WIDGETS             { offset, top, fontsize, align } */
         //.bitrateConf         = { 70, 191, 1, WA_LEFT },
@@ -77,57 +77,55 @@ const LayoutData _layouts[] PROGMEM = {
         .shareBattRSSI       = false, // RSSI and battery share the same row
         .rssiDigit           = false, // signal drawn as a number, not bars
     },
-    {   // BoomBox (VaraiTamas)
+    {   // BoomBox
         /* SCROLLS             {{ offset, top, fontsize, align }, width } */
-        .metaConf            = {{ TFT_BORDER, TFT_BORDER, 3, WA_LEFT }, MAX_WIDTH },
-        .title1Conf          = {{ TFT_BORDER, 48, 2, WA_LEFT }, MAX_WIDTH-44 },
-        .title2Conf          = {{ TFT_BORDER, 72, 2, WA_LEFT }, MAX_WIDTH-44 },
-        .playlistConf        = {{ TFT_BORDER, 112, 2, WA_LEFT }, MAX_WIDTH },
-        .weatherConf         = {{ TFT_BORDER, 87, 2, WA_CENTER }, MAX_WIDTH },
+        .metaConf            = {{ TFT_BORDER, TFT_BORDER, 3, WA_CENTER }, 260 },
+        .title1Conf          = {{ TFT_BORDER, 154, 2, WA_CENTER }, MAX_WIDTH },
+        .title2Conf          = {{ TFT_BORDER, 170, 2, WA_CENTER }, MAX_WIDTH },
+        .playlistConf        = {{ TFT_BORDER, 110, 2, WA_LEFT }, MAX_WIDTH },
+        .weatherConf         = {{ TFT_BORDER, 126, 2, WA_CENTER }, MAX_WIDTH },
         /* SLIDER BARS         {{ offset, top, 0, 0 }, width, height, outlined } */
-        .volbarConf          = {{ TFT_BORDER, 240-TFT_BORDER-6, 0, 0 }, MAX_WIDTH, 4, true },
-        .bufferbarConf       = {{ 0, 239, 0, 0 }, DSP_WIDTH, 1, false },
+        .volbarConf          = {{ TFT_BORDER, 231, 0, 0 }, MAX_WIDTH, 4, true },
+        .bufferbarConf       = {{ 0, DSP_HEIGHT-1, 0, 0 }, DSP_WIDTH, 1, false },
         /* LINES + RECTANGLES  {{ offset, top, 0, 0 }, width, height, outlined } */
         .metaBGConf          = {{ 0, 0, 0, 0 }, DSP_WIDTH, 38, false },
         .metaBGConfInv       = {{ 0, 38, 0, 0 }, DSP_WIDTH, 1, false },
-        .underLineConf       = { },
-        .overLineConf        = { },
-        .playlBGConf         = {{ 0, 107, 0, 0 }, DSP_WIDTH, 24, false },
+        .underLineConf       = {{ 0, 145, 0, 0 }, DSP_WIDTH, 2, false },
+        .overLineConf        = {{ TFT_BORDER, 47, 0, 0 }, 70, 53, true },
+        .playlBGConf         = {{ 0, 104, 0, 0 }, DSP_WIDTH, 27, false },
         /* WIDGETS             { offset, top, fontsize, align } */
         //.bitrateConf         = { TFT_BORDER, 148, 1, WA_RIGHT },
         .bitrateConf         = { }, // unused
         // ??? chtxtConf     = { 210 ,214, 1, WA_LEFT };
-        .voltxtConf          = { 0, 214, 1, WA_CENTER },
-        .batteryConf         = { (DSP_WIDTH*2)/3+2, 214, 1, WA_LEFT },
-        .iptxtConf           = { TFT_BORDER, 214, 1, WA_LEFT },
-        .rssiConf            = { TFT_BORDER, 214-6, 2, WA_RIGHT },
+        .voltxtConf          = { 0, 217, 1, WA_CENTER },
+        .batteryConf         = { (DSP_WIDTH*2)/3+2, 217, 1, WA_LEFT },
+        .iptxtConf           = { TFT_BORDER, 217, 1, WA_LEFT },
+        .rssiConf            = { TFT_BORDER, 217, 2, WA_RIGHT },
         /* NUMBERS FONT        { offset, top, fontsize (1=15/10, 2=35/15, 3=52/21, 4=70/28), align } */
-        .numConf             = { 0, 120+30, 3, WA_CENTER },
-        .clockConf           = { TFT_BORDER, 170, 3, WA_RIGHT },
+        .numConf             = { 0, 150, 3, WA_CENTER },
+        .clockConf           = { TFT_BORDER, 100, 3, WA_RIGHT },
         /* VU BARS WIDGET      { offset, top, 0, align (WA_LEFT=default / WA_CENTER=boombox / WA_RIGHT=rotate 90) } */
-        .vuConf              = { 24, 198, 0, WA_CENTER },
+        .vuConf              = { 25, 189, 0, WA_CENTER },
         /* CODEC BADGE         {{ offset, top, fontsize, align }, dimension} */
-        // ??? namedayConf   = { TFT_BORDER, 139, 1, WA_LEFT };
-        // ??? dateConf      = { TFT_BORDER *2, 169, 1, WA_LEFT };
-        .fullbitrateConf     = {{ 8, 124, 2, WA_LEFT }, 41 },
+        .fullbitrateConf     = {{ DSP_WIDTH-TFT_BORDER-34, 0, 2, WA_RIGHT }, 38 },
         /* VU BANDS            { onebandwidth, onebandheight, bandsHspace, bandsVspace, numofbands } */
-        .bandsConf           = { 130, 5, 4, 2, 20 },
+        .bandsConf           = { 133, 19, 3, 2, 20 },
         /* MOVES               { left, top, width } */
-        .clockMove           = { TFT_BORDER, 170, 0 },
-        .weatherMove         = { 10, 95, MAX_WIDTH },
-        .weatherMoveVU       = { TFT_BORDER, 95, MAX_WIDTH },
+        .clockMove           = { TFT_BORDER, 100, 0 },
+        .weatherMove         = { TFT_BORDER, 126, MAX_WIDTH },
+        .weatherMoveVU       = { TFT_BORDER, 126, MAX_WIDTH },
         /* TRANSFORMS          boolean */
         .fullClock           = true, // the divider and the day/date column right of the time
         .seconds             = true, // the seconds block right of the time
         .shareWeatherIP      = false, // IP and weather share the same row
         .shareBattRSSI       = false, // RSSI and battery share the same row
-        .rssiDigit           = false, // signal drawn as a number, not bars
+        .rssiDigit           = true, // signal drawn as a number, not bars
     },
 };
 
 /* STRINGS */
 const char numtxtFmt[]            PROGMEM = "%d";
-const char rssiFmt[]              PROGMEM = "WiFi %d%%";
+const char rssiFmt[]              PROGMEM = "\021\022%d%%";
 const char iptxtFmt[]             PROGMEM = "\021\022%s";
 const char voltxtFmt[]            PROGMEM = "%d";
 const char batterytxtFmt[]        PROGMEM = "%d%%";
