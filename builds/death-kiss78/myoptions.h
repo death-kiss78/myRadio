@@ -15,7 +15,7 @@
 // SPI Bus A: ST7796 (SPI 480x320 TFT)
 
 /* --- Firmware File --- */
-  #define FIRMWARE "death-kiss78_lcd_wiki_4_0.bin" // "esp32_s3_n16r8", "ESP32-S3", "LCD Wiki 4.0"
+  #define FIRMWARE "death-kiss78_lcd_wiki_4_0.bin" // "esp32_s3_n16r8", "ESP32-S3", "Death-Kiss78"
   #define FIRMWARE_NAME "LCD Wiki 4.0" // "https://death-kiss78.github.io/myRadio/boards.html?board=lcd_wiki_4_0"
 
 #define ENABLE_UPDATER // enables OTA updates
@@ -90,7 +90,7 @@
 // SPI Bus A: ILI9341 (SPI 320x240 TFT)
 
 /* --- Firmware File --- */
-  #define FIRMWARE "death-kiss78_lcd_wiki_2_8.bin" // "esp32_s3_n16r8", "ESP32-S3", "LCD Wiki 2.8"
+  #define FIRMWARE "death-kiss78_lcd_wiki_2_8.bin" // "esp32_s3_n16r8", "ESP32-S3", "Death-Kiss78"
   #define FIRMWARE_NAME "LCD Wiki 2.8" // "https://death-kiss78.github.io/myRadio/boards.html?board=lcd_wiki_2_8"
 
 #define ENABLE_UPDATER // enables OTA updates
@@ -151,6 +151,55 @@
 #endif 
 
 
+#if defined(multimedia_kit)
+
+// ESP32-S3 N16R8 (16MB Flash 8MB PSRAM) (42 Pin)
+// Display: ST7789 (SPI TFT)
+// Audio Decoder: I2S (PCM I2S Decoder)
+// SPI Bus A: ST7789 (SPI TFT)
+
+/* --- Firmware File --- */
+  #define FIRMWARE "death-kiss78_multimedia_kit.bin" // "esp32_s3_n16r8", "ESP32-S3", "Death-Kiss78"
+  #define FIRMWARE_NAME "Multimedia Kit" // "https://death-kiss78.github.io/myRadio/boards.html?board=multimedia_kit"
+
+#define ENABLE_UPDATER // enables OTA updates
+#define ESPFILEUPDATER_VERBOSE true // This enables ESPFileUpdater's debug log in serial.  Only add if you really want to watch serial log for what may be causing fetch errors.
+#define CHECKUPDATEURL_TIME "10 minutes"
+
+/* --- SPI Bus Pins --- */
+#define SPIA_SCK             21
+#define SPIA_MISO            255
+#define SPIA_MOSI            20
+
+/* --- Display --- */
+#define DSP_MODEL            DSP_ST7789
+#define TFT_DC               0
+#define TFT_RST              -1        /* pin RST is attached to (-1 = EN pin) */
+#define BRIGHTNESS_PIN       255       /* pin that controls brightness / backlight (255 = unused) */
+#define TFT_CS               47        /* pin CS is attached to (255 = tied to GND) */
+
+/* --- Audio Decoder --- */
+#define I2S_DOUT             41
+#define I2S_BCLK             42
+#define I2S_LRC              14
+
+/* --- Inputs --- */
+#define TS_MODEL             TS_MODEL_FT6336
+#define TS_SDA               2
+#define TS_SCL               1
+#define TS_INT               255
+#define TS_RST               255
+
+/* --- Peripherals and Build Options --- */
+#define RGB_LED_PIN          48
+#define SDMMC_CLK            39
+#define SDMMC_CMD            38
+#define SDMMC_D0             40
+
+#define MDNS_HOST            "myradio" /* Hostname without the .local suffix. If left blank, the firmware uses the chip ID. */
+
+#endif 
+
 
 /* --- User Defaults --- */
 #define DSP_LOCALE           "ro_RO"
@@ -185,29 +234,14 @@
 
 #endif 
 
+#if defined(multimedia_kit)
 
+/* --- Battery --- */
+#define BATTERY_PIN 19                  /* GPIO19: ADC pin for battery voltage */
+#define BATTERY_DIVIDER_RATIO 4.0      /* voltage divider = 1:4 ratio */
+#define BATTERY_ADC_REF_MV    3438     /* ESP32-S3 ADC reference voltage (calibrated EL103565 3000mAh 11.1Wh) */
+#define BATTERY_UPDATE_INTERVAL 60     /* Update every 60 seconds */
 
-#if defined(IR_PIN)
-
-  #define IR_BUTTON_MODE     0x20DFD52A
-  #define IR_BUTTON_UP       0x20DF02FD
-  #define IR_BUTTON_DOWN     0x20DF827D
-  #define IR_BUTTON_PREV     0x20DFE01F
-  #define IR_BUTTON_NEXT     0x20DF609F
-  #define IR_BUTTON_PLAY     0x20DF22DD
-  #define IR_BUTTON_POWER    0x20DF10EF
-  #define IR_BUTTON_MUTE     0x20DF3EC1
-  #define IR_BUTTON_HASH     0x20DFCA35
-  #define IR_BUTTON_N0       0x20DF08F7
-  #define IR_BUTTON_N1       0x20DF8877
-  #define IR_BUTTON_N2       0x20DF48B7
-  #define IR_BUTTON_N3       0x20DFC837
-  #define IR_BUTTON_N4       0x20DF28D7
-  #define IR_BUTTON_N5       0x20DFA857
-  #define IR_BUTTON_N6       0x20DF6897
-  #define IR_BUTTON_N7       0x20DFE817
-  #define IR_BUTTON_N8       0x20DF18E7
-  #define IR_BUTTON_N9       0x20DF9867
 #endif 
 
 /* --- Extra defines --- */
