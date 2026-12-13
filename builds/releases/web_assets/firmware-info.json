@@ -13,6 +13,11 @@
       "description": "myRadio - death-kiss78_lcd_wiki_4_0"
     },
     {
+      "name": "Death-Kiss78 Multimedia Kit",
+      "manifest": "manifests/death-kiss78_multimedia_kit-manifest.json",
+      "description": "myRadio - death-kiss78_multimedia_kit"
+    },
+    {
       "name": "No Display No Display",
       "manifest": "manifests/no_display_test-manifest.json",
       "description": "myRadio - no_display_test"

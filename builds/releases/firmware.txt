@@ -1,3 +1,4 @@
 esp32_s3_n16r8|ESP32-S3|death-kiss78_lcd_wiki_4_0|LCD Wiki 4.0
 esp32_s3_n16r8|ESP32-S3|death-kiss78_lcd_wiki_2_8|LCD Wiki 2.8
+esp32_s3_n16r8|ESP32-S3|death-kiss78_multimedia_kit|Multimedia Kit
 esp32_s3_n16r8|ESP32-S3|no_display_test|No Display
