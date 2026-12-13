@@ -100,7 +100,7 @@ const LayoutData _layouts[] PROGMEM = {
         .voltxtConf          = { 0, 217, 1, WA_CENTER },
         .batteryConf         = { (DSP_WIDTH*2)/3+2, 217, 1, WA_LEFT },
         .iptxtConf           = { TFT_BORDER, 217, 1, WA_LEFT },
-        .rssiConf            = { TFT_BORDER, 217, 2, WA_RIGHT },
+        .rssiConf            = { TFT_BORDER, 217, 1, WA_RIGHT },
         /* NUMBERS FONT        { offset, top, fontsize (1=15/10, 2=35/15, 3=52/21, 4=70/28), align } */
         .numConf             = { 0, 150, 3, WA_CENTER },
         .clockConf           = { TFT_BORDER, 100, 3, WA_RIGHT },
