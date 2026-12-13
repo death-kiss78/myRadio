@@ -15,7 +15,7 @@
 // SPI Bus A: ST7796 (SPI 480x320 TFT)
 
 /* --- Firmware File --- */
-  #define FIRMWARE "death-kiss78_lcd_wiki_4_0.bin" // "esp32_s3_n16r8", "ESP32-S3", "Death-Kiss78"
+  #define FIRMWARE "death-kiss78_lcd_wiki_4_0.bin" // "esp32_s3_n16r8", "ESP32-S3", "LCD Wiki 4.0"
   #define FIRMWARE_NAME "LCD Wiki 4.0" // "https://death-kiss78.github.io/myRadio/boards.html?board=lcd_wiki_4_0"
 
 #define ENABLE_UPDATER // enables OTA updates
@@ -90,7 +90,7 @@
 // SPI Bus A: ILI9341 (SPI 320x240 TFT)
 
 /* --- Firmware File --- */
-  #define FIRMWARE "death-kiss78_lcd_wiki_2_8.bin" // "esp32_s3_n16r8", "ESP32-S3", "Death-Kiss78"
+  #define FIRMWARE "death-kiss78_lcd_wiki_2_8.bin" // "esp32_s3_n16r8", "ESP32-S3", "LCD Wiki 2.8"
   #define FIRMWARE_NAME "LCD Wiki 2.8" // "https://death-kiss78.github.io/myRadio/boards.html?board=lcd_wiki_2_8"
 
 #define ENABLE_UPDATER // enables OTA updates
